@@ -41,6 +41,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.7.5",
+    date: "2026-12-01",
+    headline: "Coolant cell wires stay connected",
+    notes: [
+      "A wire carrying coolant cells from a Vacuum Reactor to a Vacuum Freezer stays connected when you refresh the page or switch plans.",
+      "The same goes for any recipe that takes its own product back in a used state, every coolant cell included.",
+      "A wire that was already lost needs connecting once more.",
+    ],
+  },
+  {
     version: "1.7.4",
     date: "2026-11-26",
     headline: "Zoomed out, a card with several recipes shows the whole machine",
