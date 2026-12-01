@@ -34,7 +34,10 @@ Types, Zod schemas, resource keys, recipe rules, and the load funnel
   concrete source for an icon (`category-presentation.ts`).
 - A slot never switches to its own recipe's product (`switchesSlotToOwnProduct`): a pick
   from "what makes X" leaves X out of the inputs, and the funnel lets go of saved ones
-  and the wires that fed them.
+  and the wires that fed them. A slot that is the product at any damage is not a switch
+  for the funnel (a Vacuum Freezer recools a used coolant cell into the fresh one, and
+  the Vacuum Reactor's port carries the fresh cell's id): a wire set that slot, and both
+  stay. Exam: the coolant block of `edge-input-overrides.test.ts`.
 
 ## Shared machines (shared-machine.ts)
 

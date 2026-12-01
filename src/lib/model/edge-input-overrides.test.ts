@@ -8,6 +8,7 @@ import { useFactoryStore } from "@/store/factory-store";
 import { buildRailPorts, deriveNodeVerdict } from "@/components/flow/node-verdict";
 import { calculateThroughput } from "@/lib/solver/throughput";
 import { closeBoundaries } from "@/lib/solver/close-boundaries";
+import { buildPowerRecipe } from "@/lib/power/power-recipe";
 
 const FINE = "gregtech:gt.metaitem.02@19035";
 const recipe = resistor as Recipe;
@@ -147,5 +148,114 @@ describe("issue #49: repeated Auto Workbench ingredients", () => {
     expect(picks["6"]!.amount).toBe(3);
     expect(picks["1"]!.neiSlot).toEqual(recipe.inputs[1]!.neiSlot);
     expect(picks["6"]!.neiSlot).toEqual(recipe.inputs[6]!.neiSlot);
+  });
+});
+
+/**
+ * A recooling recipe takes its own product at any damage: the Vacuum Freezer
+ * turns a used coolant cell back into the fresh one. The reactor's port is the
+ * fresh cell's id, so its wire names the freezer's product.
+ */
+describe("a wire that brings a recipe its own product at any damage", () => {
+  const CELL = "gregtech:gt.360k_helium_coolantcell";
+  const USED = `${CELL}@32767`;
+  const cellHandle = (side: "input" | "output", id: string) =>
+    `${side}:item:${encodeURIComponent(id)}`;
+
+  function coolantLoop(): FactoryProject {
+    const reactor = buildPowerRecipe(
+      "vacuum-reactor",
+      { fuel: "the-core", coolant: "he-360k" },
+      "reactor-recipe",
+    )!;
+    return {
+      schemaVersion: PROJECT_SCHEMA_VERSION,
+      id: "coolant-loop",
+      name: "Coolant loop",
+      fuelProfiles: [],
+      recipes: [
+        reactor,
+        {
+          id: "freezer-recipe",
+          name: "Vacuum Freezer: 360k He Coolant Cell",
+          machineType: "Vacuum Freezer",
+          minimumTier: "MV",
+          durationTicks: 3600,
+          eut: 120,
+          inputs: [{ kind: "item", id: USED, amount: 1, displayName: "360k He Coolant Cell" }],
+          outputs: [{ kind: "item", id: CELL, amount: 1, displayName: "360k He Coolant Cell" }],
+        },
+      ],
+      nodes: [
+        {
+          id: "reactor",
+          recipeId: "reactor-recipe",
+          machineCount: 1,
+          parallel: 1,
+          overclockTier: "EV",
+          enabled: true,
+          position: { x: 0, y: 0 },
+          machineConfigTiers: { fuel: "the-core", coolant: "he-360k" },
+        },
+        {
+          id: "freezer",
+          recipeId: "freezer-recipe",
+          machineCount: 1,
+          parallel: 1,
+          overclockTier: "MV",
+          enabled: true,
+          position: { x: 400, y: 0 },
+        },
+      ],
+      edges: [],
+    };
+  }
+
+  function wireLoop(): FactoryProject {
+    useFactoryStore.getState().setProject(coolantLoop());
+    useFactoryStore.getState().connectNodes("reactor", "freezer", {
+      kind: "item",
+      id: CELL,
+      displayName: "360k He Coolant Cell",
+      sourceHandle: cellHandle("output", CELL),
+      targetHandle: cellHandle("input", USED),
+    });
+    useFactoryStore.getState().connectNodes("freezer", "reactor", {
+      kind: "item",
+      id: CELL,
+      displayName: "360k He Coolant Cell",
+      sourceHandle: cellHandle("output", CELL),
+      targetHandle: cellHandle("input", CELL),
+    });
+    return useFactoryStore.getState().project;
+  }
+
+  it("feeds the freezer's port and carries the cells both ways through the solve", () => {
+    const wired = wireLoop();
+    const freezer = wired.nodes.find((node) => node.id === "freezer")!;
+    const hot = wired.edges.find((edge) => edge.target === "freezer")!;
+
+    expect(wired.edges).toHaveLength(2);
+    expect(freezer.recipeInputOverrides?.["0"]?.id).toBe(CELL);
+    expect(hot.targetHandle).toBe(cellHandle("input", CELL));
+
+    // Only the rods and the power are left open: the cells have no boundary.
+    const closed = closeBoundaries(wired);
+    expect(closed.storages?.some((storage) => storage.resourceId.startsWith(CELL))).toBe(false);
+    const result = calculateThroughput(closed);
+    for (const edge of wired.edges) {
+      expect(result.edges[edge.id]!.transferredPerSecond).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps both wires and the freezer's slot through a reload", () => {
+    const wired = wireLoop();
+    const loaded = normalizeLoadedProject(JSON.parse(JSON.stringify(wired)));
+
+    expect(loaded.edges).toEqual(wired.edges);
+    expect(loaded.nodes.find((node) => node.id === "freezer")?.recipeInputOverrides?.["0"]?.id).toBe(
+      CELL,
+    );
+    expect(normalizeLoadedProject(JSON.parse(JSON.stringify(loaded)))).toEqual(loaded);
   });
 });

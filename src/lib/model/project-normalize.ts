@@ -12,6 +12,7 @@ import { resynthesizePowerRecipes } from "@/lib/power/power-recipe";
 import { snapPositionToGrid, snapSizeUpToGrid } from "@/lib/board-grid";
 import { sectionNodeView, splitSectionHandleId } from "./shared-machine";
 import { repairWiredInputOverrides } from "./edge-input-overrides";
+import { resourceMatchesInput } from "./resources";
 
 /**
  * Everything a project must go through on its way in, whether it arrives from
@@ -59,6 +60,11 @@ export function normalizeLoadedProject(project: FactoryProject): FactoryProject 
  * resource. Such picks came from a recipe search for the product, which put it
  * in an input listing it as a substitute (a Distillation Tower making
  * Distilled Water from Distilled Water). Unwired drawers stay where they are.
+ *
+ * A slot that is the product at any damage takes it with no substitution (a
+ * Vacuum Freezer recools a used coolant cell into the fresh one, and the
+ * reactor hands the used cell over under the fresh cell's id). That pick came
+ * from a wire, and both stay.
  */
 function dropSelfLoopInputOverrides(project: FactoryProject): FactoryProject {
   const recipesById = new Map(project.recipes.map((recipe) => [recipe.id, recipe]));
@@ -80,7 +86,12 @@ function dropSelfLoopInputOverrides(project: FactoryProject): FactoryProject {
     const dropped: RecipeInput[] = [];
     for (const [slot, override] of Object.entries(overrides)) {
       const input = recipe.inputs[Number(slot)];
-      if (override && input && switchesSlotToOwnProduct(recipe, input, override)) {
+      if (
+        override &&
+        input &&
+        switchesSlotToOwnProduct(recipe, input, override) &&
+        !resourceMatchesInput(override, { kind: input.kind, id: input.id })
+      ) {
         dropped.push(override);
         continue;
       }
