@@ -43,9 +43,10 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "1.7.5",
     date: "2026-12-01",
-    headline: "Coolant cell wires stay connected",
+    headline: "Coolant cell wires stay connected, and typing works on a tablet",
     notes: [
       "A Vacuum Reactor's coolant cell wire to a Vacuum Freezer stays connected after a refresh or a plan switch.",
+      "On a tablet, the on-screen keyboard stays open while you type in a field.",
     ],
   },
   {
