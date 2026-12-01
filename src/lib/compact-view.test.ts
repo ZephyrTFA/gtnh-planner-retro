@@ -103,3 +103,156 @@ describe("compact viewport", () => {
     expect(workspace.favouritesOnly).toBe(true);
   });
 });
+
+/**
+ * A matchMedia whose height answer can be changed mid-test, the way a browser
+ * changes it when its keyboard opens. Width queries always answer wide.
+ */
+function stubResizableMatchMedia() {
+  const shortLists: Array<{ matches: boolean; fire: () => void }> = [];
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (media: string) => {
+      const handlers = new Set<() => void>();
+      const list = {
+        matches: false,
+        media,
+        onchange: null,
+        addEventListener: (_type: string, handler: () => void) => handlers.add(handler),
+        removeEventListener: (_type: string, handler: () => void) => handlers.delete(handler),
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      };
+      if (media.includes("max-height") && !media.includes("max-width")) {
+        shortLists.push({
+          get matches() {
+            return list.matches;
+          },
+          set matches(value: boolean) {
+            list.matches = value;
+          },
+          fire: () => handlers.forEach((handler) => handler()),
+        });
+      }
+      return list as unknown as MediaQueryList;
+    },
+  });
+  return {
+    setShort(short: boolean) {
+      for (const list of shortLists) {
+        if (list.matches !== short) {
+          list.matches = short;
+          list.fire();
+        }
+      }
+    },
+  };
+}
+
+function focusNew<K extends "input" | "textarea">(tag: K, type?: string): HTMLElementTagNameMap[K] {
+  const field = document.createElement(tag);
+  if (type) {
+    field.setAttribute("type", type);
+  }
+  document.body.append(field);
+  field.focus();
+  return field;
+}
+
+describe("compact viewport under an on-screen keyboard", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    window.localStorage.clear();
+    document.body.replaceChildren();
+    document.documentElement.removeAttribute("data-compact");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("stays in the full layout when the window turns short under a focused text field", async () => {
+    // The layout switch is what takes focus off the field, so a keyboard that
+    // shrinks the window must never cause one.
+    const media = stubResizableMatchMedia();
+    const { isCompactViewport, subscribeViewportAttributes } = await import("./compact-view");
+    const unsubscribe = subscribeViewportAttributes();
+    const field = focusNew("input");
+
+    media.setShort(true);
+
+    expect(isCompactViewport()).toBe(false);
+    expect(document.documentElement.hasAttribute("data-compact")).toBe(false);
+    expect(document.activeElement).toBe(field);
+    unsubscribe();
+  });
+
+  it("holds through a step from one text field to the next", async () => {
+    const media = stubResizableMatchMedia();
+    const { isCompactViewport, subscribeViewportAttributes, KEYBOARD_CLOSE_MS } = await import(
+      "./compact-view"
+    );
+    const unsubscribe = subscribeViewportAttributes();
+    focusNew("input");
+    media.setShort(true);
+
+    focusNew("textarea");
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_MS + 1);
+
+    expect(isCompactViewport()).toBe(false);
+    unsubscribe();
+  });
+
+  it("goes compact once focus has left and the window is still short", async () => {
+    const media = stubResizableMatchMedia();
+    const { isCompactViewport, subscribeViewportAttributes, KEYBOARD_CLOSE_MS } = await import(
+      "./compact-view"
+    );
+    const unsubscribe = subscribeViewportAttributes();
+    const field = focusNew("input");
+    media.setShort(true);
+
+    field.blur();
+    expect(isCompactViewport()).toBe(false);
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_MS + 1);
+
+    expect(isCompactViewport()).toBe(true);
+    expect(document.documentElement.hasAttribute("data-compact")).toBe(true);
+    unsubscribe();
+  });
+
+  it("stays in the full layout when the keyboard closes and the window grows back", async () => {
+    const media = stubResizableMatchMedia();
+    const { isCompactViewport, subscribeViewportAttributes, KEYBOARD_CLOSE_MS } = await import(
+      "./compact-view"
+    );
+    const unsubscribe = subscribeViewportAttributes();
+    const field = focusNew("input");
+    media.setShort(true);
+
+    field.blur();
+    media.setShort(false);
+    vi.advanceTimersByTime(KEYBOARD_CLOSE_MS + 1);
+
+    expect(isCompactViewport()).toBe(false);
+    unsubscribe();
+  });
+
+  it("goes compact at once when the window turns short with no text field focused", async () => {
+    const media = stubResizableMatchMedia();
+    const { isCompactViewport, subscribeViewportAttributes } = await import("./compact-view");
+    const unsubscribe = subscribeViewportAttributes();
+    // A checkbox raises no keyboard, so it explains nothing.
+    focusNew("input", "checkbox");
+
+    media.setShort(true);
+
+    expect(isCompactViewport()).toBe(true);
+    expect(document.documentElement.hasAttribute("data-compact")).toBe(true);
+    unsubscribe();
+  });
+});

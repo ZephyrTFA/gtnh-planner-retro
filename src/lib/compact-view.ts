@@ -36,13 +36,21 @@ export { COMPACT_MAX_WIDTH, COMPACT_MAX_HEIGHT, SNUG_MAX_WIDTH };
  * needs a 2022-or-later browser, and this decides the whole layout. The 0.02
  * keeps a fractional window width (899.5px, which happens on scaled displays)
  * from landing between this query and its `min-width` complement.
- *
- * The comma is an OR: either measurement being short is enough.
+ */
+export function narrowMediaQuery(scale: number): string {
+  return `(max-width: ${COMPACT_MAX_WIDTH * scale - 0.02}px)`;
+}
+
+export function shortMediaQuery(scale: number): string {
+  return `(max-height: ${COMPACT_MAX_HEIGHT * scale - 0.02}px)`;
+}
+
+/**
+ * The whole compact test as one query, the form the boot script asks before
+ * first paint. The comma is an OR: either measurement being short is enough.
  */
 export function compactMediaQuery(scale: number): string {
-  return `(max-width: ${COMPACT_MAX_WIDTH * scale - 0.02}px), (max-height: ${
-    COMPACT_MAX_HEIGHT * scale - 0.02
-  }px)`;
+  return `${narrowMediaQuery(scale)}, ${shortMediaQuery(scale)}`;
 }
 
 export function snugMediaQuery(scale: number): string {
@@ -51,12 +59,121 @@ export function snugMediaQuery(scale: number): string {
 
 interface ViewportQueries {
   scale: number;
-  compact: MediaQueryList;
+  narrow: MediaQueryList;
+  short: MediaQueryList;
   snug: MediaQueryList;
 }
 
 let queries: ViewportQueries | undefined;
 const listeners = new Set<() => void>();
+
+/*
+ * THE ON-SCREEN KEYBOARD IS NOT A SHORT WINDOW. A browser may shrink the
+ * window while its keyboard is up, which leaves a tablet on its side well
+ * under the compact height. Switching layouts then swaps the columns for
+ * drawers, the field being typed in loses focus, the keyboard closes, the
+ * window grows back and the layout switches again: no field on the page can
+ * be typed in.
+ *
+ * So the height half of the test has an ACCEPTED answer, and a short answer
+ * that arrives while a text field has focus is not accepted. It is asked again
+ * once focus has left and the keyboard has had time to close; a window that is
+ * still short then really is short. Width is never held: no keyboard narrows
+ * a window.
+ */
+let acceptedShort: boolean | undefined;
+let watchingForRelease = false;
+let releaseTimer: number | undefined;
+
+/** Longer than a keyboard takes to slide away on either mobile platform. */
+export const KEYBOARD_CLOSE_MS = 500;
+
+/** Input types that take no text, so raise no keyboard. */
+const KEYLESS_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+function textFieldHasFocus(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const element = document.activeElement;
+  if (element instanceof HTMLInputElement) {
+    return !KEYLESS_INPUT_TYPES.has(element.type);
+  }
+  return (
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLElement && element.isContentEditable)
+  );
+}
+
+function stopWatchingForRelease(): void {
+  if (!watchingForRelease) {
+    return;
+  }
+  watchingForRelease = false;
+  document.removeEventListener("focusout", scheduleRelease);
+  window.clearTimeout(releaseTimer);
+  releaseTimer = undefined;
+}
+
+/**
+ * Focus has left a field. Stepping to the next field fires this too, so the
+ * answer waits out the keyboard and then looks at where focus ended up.
+ */
+function scheduleRelease(): void {
+  window.clearTimeout(releaseTimer);
+  releaseTimer = window.setTimeout(() => {
+    releaseTimer = undefined;
+    if (!textFieldHasFocus() && settleShort()) {
+      notify();
+    }
+  }, KEYBOARD_CLOSE_MS);
+}
+
+/**
+ * Accepts the height query's answer unless a keyboard explains it. True when
+ * the accepted answer changed.
+ */
+function settleShort(): boolean {
+  if (!queries) {
+    return false;
+  }
+  const matches = queries.short.matches;
+  if (matches && acceptedShort === false && textFieldHasFocus()) {
+    if (!watchingForRelease) {
+      watchingForRelease = true;
+      document.addEventListener("focusout", scheduleRelease);
+    }
+    return false;
+  }
+  stopWatchingForRelease();
+  if (matches === acceptedShort) {
+    return false;
+  }
+  acceptedShort = matches;
+  return true;
+}
+
+/**
+ * The height query is listened to for as long as it exists, not only while
+ * something is subscribed: its accepted answer is state, and a change missed
+ * with no subscriber would leave it stale.
+ */
+function handleShortChange(): void {
+  if (settleShort()) {
+    notify();
+  }
+}
 
 function getQueries(): ViewportQueries | undefined {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
@@ -67,16 +184,20 @@ function getQueries(): ViewportQueries | undefined {
     return queries;
   }
   if (queries) {
-    queries.compact.removeEventListener("change", notify);
+    queries.narrow.removeEventListener("change", notify);
+    queries.short.removeEventListener("change", handleShortChange);
     queries.snug.removeEventListener("change", notify);
   }
   queries = {
     scale,
-    compact: window.matchMedia(compactMediaQuery(scale)),
+    narrow: window.matchMedia(narrowMediaQuery(scale)),
+    short: window.matchMedia(shortMediaQuery(scale)),
     snug: window.matchMedia(snugMediaQuery(scale)),
   };
+  queries.short.addEventListener("change", handleShortChange);
+  settleShort();
   if (listeners.size > 0) {
-    queries.compact.addEventListener("change", notify);
+    queries.narrow.addEventListener("change", notify);
     queries.snug.addEventListener("change", notify);
   }
   return queries;
@@ -98,7 +219,8 @@ function notify(): void {
  * against the initial containing block, which is the number that matters.
  */
 export function isCompactViewport(): boolean {
-  return getQueries()?.compact.matches ?? false;
+  const current = getQueries();
+  return current ? current.narrow.matches || acceptedShort === true : false;
 }
 
 export function isSnugViewport(): boolean {
@@ -140,7 +262,7 @@ function subscribe(onChange: () => void): () => void {
     return () => {};
   }
   if (listeners.size === 0) {
-    current.compact.addEventListener("change", notify);
+    current.narrow.addEventListener("change", notify);
     current.snug.addEventListener("change", notify);
     // A new scale means new queries: rebuild them and re-answer.
     scaleUnsubscribe = subscribeUiScale(() => {
@@ -152,7 +274,7 @@ function subscribe(onChange: () => void): () => void {
   return () => {
     listeners.delete(onChange);
     if (listeners.size === 0) {
-      queries?.compact.removeEventListener("change", notify);
+      queries?.narrow.removeEventListener("change", notify);
       queries?.snug.removeEventListener("change", notify);
       scaleUnsubscribe?.();
       scaleUnsubscribe = undefined;

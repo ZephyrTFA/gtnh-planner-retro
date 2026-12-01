@@ -185,6 +185,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // The app's charcoal, so the browser chrome around the page matches it.
   themeColor: "#1b1d21",
+  // The on-screen keyboard covers the page instead of resizing it: a resize
+  // makes a tablet on its side look like a short window (compact-view.ts).
+  interactiveWidget: "resizes-visual",
 };
 
 /**

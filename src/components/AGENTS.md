@@ -23,6 +23,11 @@ The board has its own notes in `flow/AGENTS.md`, the Pool worksheet in `pool/AGE
 
 - `src/lib/compact-view.ts`: compact under 900px wide OR 560px tall (shell px). Ask the
   media query, never `window.innerWidth`, which mobile browsers widen when content overflows.
+- An on-screen keyboard is not a short window. A short answer that arrives while a text
+  field has focus is held until focus has left for `KEYBOARD_CLOSE_MS`; switching layouts
+  under a keyboard takes focus off the field and no field can be typed in. Width is never
+  held. The viewport meta also asks for `interactive-widget=resizes-visual`. Pinned by the
+  keyboard block of `src/lib/compact-view.test.ts`.
 - Compact swaps the three columns for the board plus two drawers (`PanelDrawer`), the top
   bar for `AppMenu`, each toolbar for one folded button. Drawers track the finger by
   writing `translate`, not `transform`: Tailwind's translate utilities set `translate`, and
