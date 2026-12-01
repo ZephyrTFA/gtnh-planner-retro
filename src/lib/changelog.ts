@@ -45,9 +45,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-01",
     headline: "Coolant cell wires stay connected",
     notes: [
-      "A wire carrying coolant cells from a Vacuum Reactor to a Vacuum Freezer stays connected when you refresh the page or switch plans.",
-      "The same goes for any recipe that takes its own product back in a used state, every coolant cell included.",
-      "A wire that was already lost needs connecting once more.",
+      "The wire from a Vacuum Reactor to the Vacuum Freezer that recools its cells stays connected when you refresh the page or switch plans.",
+      "This holds for all 13 coolant cells.",
+      "If your wire is already gone, connect it once more and it will stay.",
     ],
   },
   {
