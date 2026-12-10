@@ -41,6 +41,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.7.6",
+    date: "2026-12-09",
+    headline: "One chip shows one machine, and EU per item counts real burn",
+    notes: [
+      "A machine chip now shows only that machine's recipes and brings its title to the top of the list.",
+      "Click the same chip again to see every machine again.",
+      "The EU per item view divides the power the plan actually draws, not the total at full blast.",
+      "A machine waiting for inputs spends nothing, and the units it does make are priced at that.",
+    ],
+  },
+  {
     version: "1.7.5",
     date: "2026-12-01",
     headline: "Coolant cell wires stay connected, and typing works on a tablet",
