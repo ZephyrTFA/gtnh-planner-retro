@@ -60,6 +60,7 @@ function makeResult(overrides: Partial<ThroughputResult>): ThroughputResult {
     resources: {},
     edges: {},
     totalEuT: 0,
+    avgEuT: 0,
     totalEuPerSecond: 0,
     bottlenecks: [],
     externalInputs: [],

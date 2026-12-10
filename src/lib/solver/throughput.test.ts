@@ -65,11 +65,85 @@ describe("calculateThroughput", () => {
     expect(node.inputs["item:ore"].amountPerSecond).toBeCloseTo(0.2);
     expect(node.euT).toBe(180);
     expect(result.totalEuT).toBe(180);
+    // Asked for more than it can make, the card still spends only its own
+    // nameplate, so the average draw never rises above the full-speed sum.
+    expect(result.avgEuT).toBe(180);
     expect(result.totalEuPerSecond).toBe(3600);
     expect(node.utilization).toBeCloseTo(2);
     expect(node.theoreticalMachinesRequired).toBeCloseTo(6);
     expect(result.externalInputs[0]?.resourceId).toBe("ore");
     expect(result.fuelEstimate?.fuelPerSecond).toBeCloseTo(0.28125);
+  });
+
+  it("reports a throttled plan's average draw beside its full-speed sum", () => {
+    // A grinder at full blast feeds a press that wants twice as much as it
+    // gets: the press runs half speed and burns half its nameplate, because a
+    // machine waiting on its input line spends nothing.
+    const project: FactoryProject = {
+      schemaVersion: PROJECT_SCHEMA_VERSION,
+      id: "throttled-project",
+      name: "Throttled plan",
+      recipes: [
+        {
+          id: "grind",
+          name: "Grind",
+          machineType: "Macerator",
+          minimumTier: "LV",
+          durationTicks: 20,
+          eut: 100,
+          inputs: [{ kind: "item", id: "ore", amount: 1 }],
+          outputs: [{ kind: "item", id: "dust", amount: 1 }],
+        },
+        {
+          id: "press",
+          name: "Press",
+          machineType: "Compressor",
+          minimumTier: "LV",
+          durationTicks: 20,
+          eut: 200,
+          inputs: [{ kind: "item", id: "dust", amount: 2 }],
+          outputs: [{ kind: "item", id: "plate", amount: 1 }],
+        },
+      ],
+      nodes: [
+        {
+          id: "grinder",
+          recipeId: "grind",
+          machineCount: 1,
+          parallel: 1,
+          overclockTier: "LV",
+          enabled: true,
+          position: { x: 0, y: 0 },
+        },
+        {
+          id: "presser",
+          recipeId: "press",
+          machineCount: 1,
+          parallel: 1,
+          overclockTier: "LV",
+          enabled: true,
+          position: { x: 300, y: 0 },
+        },
+      ],
+      edges: [
+        {
+          id: "dust-line",
+          source: "grinder",
+          target: "presser",
+          resourceKind: "item",
+          resourceId: "dust",
+        },
+      ],
+      fuelProfiles: gtnhFuelProfiles,
+      selectedFuelProfileId: "biodiesel",
+    };
+
+    const result = solveClosed(project);
+
+    expect(result.nodes["grinder"]!.utilization).toBeCloseTo(1);
+    expect(result.nodes["presser"]!.utilization).toBeCloseTo(0.5);
+    expect(result.totalEuT).toBe(300);
+    expect(result.avgEuT).toBeCloseTo(200);
   });
 
   it("prefers GTNH runtime calculation variants over local overclock formulas", () => {

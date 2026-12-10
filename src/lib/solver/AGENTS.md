@@ -27,6 +27,10 @@ nowhere or goes nowhere except through a source, a drawer or trash. Longer versi
   (`simplex.ts`). Big or slow boards solve in a worker (`src/store/solve-books.ts`);
   nothing that size may run on the main thread.
 - Node rates in results are FULL SPEED; actual = nameplate x `min(1, max(0, utilization))`.
+- A result carries both plan totals: `totalEuT` is the full-speed sum (what to size a
+  power supply for), `avgEuT` (`avgEuTOf`) is what the machines really burn. Anything
+  dividing power by a rate the plan actually achieves takes `avgEuT`, or it charges a
+  throttled machine's idle EU to the units it did manage to make.
 - Only synchronous solves write `lastSolveDurationMs` in `solve-books.ts`; worker timings
   never un-slow a plan.
   "A big plan lags every edit": look first for a diagnosis running on the main thread.

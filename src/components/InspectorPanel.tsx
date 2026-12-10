@@ -677,7 +677,7 @@ function FlowIOPanel() {
         showCharts={!readOnly && workspace.trendsOpen && !selection}
         manageMode={!readOnly && workspace.showHiddenResources}
         // Read at render: flipping the unit re-solves, which re-renders here.
-        energyEuT={isEnergyRateUnit() ? scope.totalEuT : undefined}
+        energyEuT={isEnergyRateUnit() ? scope.avgEuT : undefined}
         onToggleSection={toggleSection}
         onHover={setHoveredFlowResourceKey}
         onFocusBoard={focusBoardOnResource}
@@ -1393,9 +1393,12 @@ const FlowResourceRow = memo(function FlowResourceRow({
   isFavourite: boolean;
   manageMode: boolean;
   /**
-   * The scope's whole power draw while the EU unit is on, Inputs and Outputs rows:
-   * the row then reads the EU the entire chain spent per unit of this resource
-   * (made, or brought in) instead of its rate. Undefined otherwise and for Internal.
+   * What the scope is actually drawing while the EU unit is on, Inputs and
+   * Outputs rows: the row then reads the EU the entire chain spent per unit of
+   * this resource (made, or brought in) instead of its rate. The AVERAGE draw,
+   * not the full-speed sum: a throttled machine spends nothing while it waits,
+   * so dividing its idle EU by the rate it really makes would price the unit
+   * too high. Undefined otherwise and for Internal.
    */
   energyEuT?: number;
   /** The wide copy floating over the board: no truncation, opaque, raised. */

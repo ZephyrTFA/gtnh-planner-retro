@@ -358,6 +358,7 @@ export function calculateThroughput(
     resources: resourceResults,
     edges: edgeResults,
     totalEuT,
+    avgEuT: avgEuTOf(nodes),
     totalEuPerSecond: totalEuT * TICKS_PER_SECOND,
     fuelEstimate: calculateFuelEstimate(project, totalEuT),
     bottlenecks,
@@ -639,6 +640,7 @@ function finalizeSolveModeResult(
     resources: resourceResults,
     edges: edgeResults,
     totalEuT,
+    avgEuT: avgEuTOf(nodes),
     totalEuPerSecond: totalEuT * TICKS_PER_SECOND,
     fuelEstimate: calculateFuelEstimate(project, totalEuT),
     bottlenecks,
@@ -646,6 +648,25 @@ function finalizeSolveModeResult(
     unconsumedOutputs,
     generatedAt: options.generatedAt ?? project.metadata?.updatedAt ?? "unspecified",
   };
+}
+
+/**
+ * The AVERAGE draw of these cards, as against `totalEuT`'s sum of full-speed
+ * figures: the same pair the Machines sheet offers as Peak and Average.
+ *
+ * A GT machine burns nothing while it waits for inputs, so a card throttled to
+ * 40% spends 40% of its EU/t. Capped at 1: above it the solver's figure is how
+ * much MORE the plan asks than the card can make, and no card runs past full
+ * blast. A card with no power or no work has utilization 0 and spends nothing.
+ */
+export function avgEuTOf(
+  nodes: Readonly<Record<string, Pick<NodeThroughputResult, "euT" | "utilization">>>,
+): number {
+  let total = 0;
+  for (const nodeResult of Object.values(nodes)) {
+    total += nodeResult.euT * clampUtilization(nodeResult.utilization);
+  }
+  return total;
 }
 
 function buildDisabledNodeResult(nodeId: string, recipe: Recipe): NodeThroughputResult {

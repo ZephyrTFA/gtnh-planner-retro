@@ -126,7 +126,13 @@ describe("InspectorPanel", () => {
 
   it("updates memoized resource rows when time and power units change without a new solve", async () => {
     seedResult({ externalInputs: [makeBalance(1, { deficitPerSecond: 10 })] });
-    useFactoryStore.setState({ lastResult: { ...useFactoryStore.getState().lastResult, totalEuT: 100 } });
+    useFactoryStore.setState({
+      lastResult: {
+        ...useFactoryStore.getState().lastResult,
+        totalEuT: 100,
+        avgEuT: 100,
+      },
+    });
     const books = useFactoryStore.getState().lastResult;
     const { container } = render(<InspectorPanel />);
     const reading = () => container.querySelector('[data-resource-row="item:resource_1"] .inspector-resource-rate')?.textContent;
@@ -142,6 +148,27 @@ describe("InspectorPanel", () => {
     act(() => useFactoryStore.getState().setPowerDisplayUnit("MAX"));
     await waitFor(() => expect(reading()).toContain("<0.01A MAX/Item"));
     expect(useFactoryStore.getState().lastResult).toBe(books);
+  });
+
+  // A throttled machine burns nothing while it waits for its input, so its
+  // idle EU must not be charged to the units it does manage to make.
+  it("prices a unit at the plan's average draw, not its full-speed sum", async () => {
+    seedResult({ externalInputs: [makeBalance(1, { deficitPerSecond: 0.5 })] });
+    useFactoryStore.setState({
+      lastResult: {
+        ...useFactoryStore.getState().lastResult,
+        totalEuT: 300,
+        avgEuT: 200,
+      },
+    });
+    useFactoryStore.getState().setRateUnit("eu");
+    const { container } = render(<InspectorPanel />);
+    const reading = () =>
+      container.querySelector('[data-resource-row="item:resource_1"] .inspector-resource-rate')
+        ?.textContent;
+    // 200 EU/t over 0.5/s is 8000 EU each; the 300 EU/t the plan WOULD draw at
+    // full blast would price it at 12000.
+    await waitFor(() => expect(reading()).toContain("8kEU/Item"));
   });
 
   it.each([[10, 4, "−6"], [4, 10, "+6"], [4, 4, "0"]] as const)(

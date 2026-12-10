@@ -971,7 +971,17 @@ export interface ThroughputResult {
   storages: Record<string, StorageThroughputResult>;
   resources: Record<ResourceKey, ResourceBalance>;
   edges: Record<string, EdgeThroughput>;
+  /**
+   * Every card's FULL-SPEED EU/t added up: what the plan would draw if nothing
+   * were throttled, which is what a power supply has to be sized for.
+   */
   totalEuT: number;
+  /**
+   * The plan's AVERAGE draw: each card's EU/t at its own utilization. A machine
+   * starved of inputs burns nothing while it waits, so a plan half throttled
+   * draws about half of `totalEuT`. See `avgEuTOf`.
+   */
+  avgEuT: number;
   totalEuPerSecond: number;
   fuelEstimate?: FuelEstimate;
   bottlenecks: BottleneckReport[];

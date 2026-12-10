@@ -19,8 +19,10 @@ export interface SelectionFlow {
   machineCount: number;
   /** Drawers and tanks caught by the selection, counted the same way. */
   storageCount: number;
-  /** The selection's own power draw, for the panel's EU-per-unit reading. */
+  /** The selection's own full-speed draw; see `ThroughputResult.totalEuT`. */
   totalEuT: number;
+  /** What its machines are actually drawing, at their own utilizations. */
+  avgEuT: number;
 }
 
 /**
@@ -93,5 +95,6 @@ export function calculateSelectionFlow(
     machineCount: nodes.length,
     storageCount: storages.length,
     totalEuT: result.totalEuT,
+    avgEuT: result.avgEuT,
   };
 }
