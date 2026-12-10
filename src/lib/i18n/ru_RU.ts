@@ -1543,6 +1543,8 @@ const catalog: Catalog = {
   "Recipe search": "Поиск рецептов",
   "Remove {name} from the search": "Убрать {name} из поиска",
   "Show every machine": "Показать все механизмы",
+  "Show the generators": "Показать генераторы",
+  "Show only the {machine} recipes": "Показать только рецепты {machine}",
   "Swap the takes and makes sides": "Поменять местами «Потребляет» и «Производит»",
   "Takes": "Потребляет",
   "This slot also takes": "Этот слот также принимает",

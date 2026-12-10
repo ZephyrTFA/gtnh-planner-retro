@@ -1543,6 +1543,8 @@ const catalog: Catalog = {
   "Recipe search": "配方搜索",
   "Remove {name} from the search": "从搜索中移除 {name}",
   "Show every machine": "显示所有机器",
+  "Show the generators": "显示发电机",
+  "Show only the {machine} recipes": "只显示 {machine} 的配方",
   "Swap the takes and makes sides": "交换消耗与产出两侧",
   "Takes": "消耗",
   "This slot also takes": "此槽位也接受",

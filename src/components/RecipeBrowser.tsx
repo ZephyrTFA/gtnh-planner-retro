@@ -413,16 +413,26 @@ export function RecipeBrowser({ onLoadDatasetVersion }: RecipeBrowserProps) {
     [changeMapSelection],
   );
 
+  // A chip click asks for THAT machine, so everything else folds. The chip
+  // already alone on screen is the way back to everything.
+  const pickRecipeMap = useCallback(
+    (recipeMap: string) => {
+      changeMapSelection(chipMapSelection(mapSelection, recipeMap));
+    },
+    [changeMapSelection, mapSelection],
+  );
+
   // The All chip is select-all / select-none: lit, a click clears the board;
   // unlit, a click selects everything (and forgets stored exclusions).
   const toggleAllRecipeMaps = useCallback(() => {
     changeMapSelection(allRecipeMapsSelected ? { mode: "include", maps: [] } : undefined);
   }, [allRecipeMapsSelected, changeMapSelection]);
 
-  // A pointer over a chip is probably about to toggle it, so the answer that
-  // toggle would show starts travelling now.
-  const prefetchRecipeMapToggle = useCallback(
-    (recipeMap: string) => {
+  // A pointer over a chip or a section title is probably about to click it, so
+  // the answer that click would show starts travelling now. A chip asks for
+  // that one machine; a title folds it back out of the list.
+  const prefetchRecipeMapAnswer = useCallback(
+    (recipeMap: string, gesture: "chip" | "fold") => {
       if (!selectedDatasetVersion) {
         return;
       }
@@ -433,7 +443,10 @@ export function RecipeBrowser({ onLoadDatasetVersion }: RecipeBrowserProps) {
         return;
       }
 
-      const nextSelection = toggledMapSelection(mapSelection, recipeMap, recipeMaps);
+      const nextSelection =
+        gesture === "chip"
+          ? chipMapSelection(mapSelection, recipeMap)
+          : toggledMapSelection(mapSelection, recipeMap, recipeMaps);
       const cacheKey = getRecipeQueryKey(nextSelection, 0);
       if (
         !cacheKey ||
@@ -845,9 +858,10 @@ export function RecipeBrowser({ onLoadDatasetVersion }: RecipeBrowserProps) {
           recipeMapChips={recipeMapChips}
           allRecipeMapsSelected={allRecipeMapsSelected}
           onToggleRecipeMap={toggleRecipeMap}
+          onPickRecipeMap={pickRecipeMap}
           onSelectOnlyRecipeMap={selectOnlyRecipeMap}
           onToggleAllRecipeMaps={toggleAllRecipeMaps}
-          onRecipeMapHover={prefetchRecipeMapToggle}
+          onRecipeMapHover={prefetchRecipeMapAnswer}
           recipes={filteredRecipes}
           totalAcrossMaps={recipeTotalAcrossMaps}
           hasMore={recipeHasMore}
@@ -1111,6 +1125,21 @@ function toggledMapSelection(
     return undefined;
   }
   return { mode: "include", maps };
+}
+
+/**
+ * What a chip click selects: that one map, or everything when that map is
+ * already the only one showing.
+ */
+function chipMapSelection(
+  selection: RecipeMapSelection | undefined,
+  recipeMap: string,
+): RecipeMapSelection | undefined {
+  return selection?.mode === "include" &&
+    selection.maps.length === 1 &&
+    selection.maps[0] === recipeMap
+    ? undefined
+    : { mode: "include", maps: [recipeMap] };
 }
 
 function readStoredMapSelection(): RecipeMapSelection | undefined {

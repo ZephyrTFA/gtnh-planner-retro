@@ -20,6 +20,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -129,6 +130,12 @@ let storedRateView: RateView = "recipe";
 /** The Generators chip's state: a browser preference, on unless turned off. */
 const GENERATORS_CHIP_KEY = "gtnh-factory-flow.recipe-search-generators.v1";
 
+/** The Generators section's id: no recipe map is called this, so it cannot clash. */
+const GENERATORS_SECTION_ID = "\u0000generators";
+
+/** How long a chip's jump keeps re-aiming at its title while recipes page in. */
+const REVEAL_FOLLOW_MS = 2500;
+
 function readGeneratorsChip(): boolean {
   if (typeof window === "undefined") {
     return true;
@@ -206,6 +213,7 @@ export function RecipeSearchOverlay({
   recipeMapChips,
   allRecipeMapsSelected,
   onToggleRecipeMap,
+  onPickRecipeMap,
   onSelectOnlyRecipeMap,
   onToggleAllRecipeMaps,
   onRecipeMapHover,
@@ -244,10 +252,13 @@ export function RecipeSearchOverlay({
   recipeMapChips: RecipeMapChip[];
   allRecipeMapsSelected: boolean;
   onToggleRecipeMap: (recipeMap: string) => void;
+  /** A chip click: show this machine's recipes and fold every other one. */
+  onPickRecipeMap: (recipeMap: string) => void;
   /** Every other chip goes dark: only this machine's recipes stay. */
   onSelectOnlyRecipeMap: (recipeMap: string) => void;
   onToggleAllRecipeMaps: () => void;
-  onRecipeMapHover: (recipeMap: string) => void;
+  /** Warm up what a chip ("this machine") or a title ("fold this") will show. */
+  onRecipeMapHover: (recipeMap: string, gesture: "chip" | "fold") => void;
   recipes: RecipeSummary[];
   totalAcrossMaps: number;
   hasMore: boolean;
@@ -863,9 +874,67 @@ export function RecipeSearchOverlay({
   }, [recipes, hasMore, isLoading]);
   const handleResultsScroll = () => loadMoreIfAwaitedNear();
 
+  // Bringing a machine's title to the top of the results, and staying with it
+  // while its recipes arrive. Titles exist for every chip whether or not its
+  // recipes have paged in, so there is always a landing; a machine with
+  // nothing under its title yet cannot be scrolled all the way up, so the
+  // alignment repeats until it is on the line, the pages stop coming, or the
+  // reader moves the list themselves.
+  const revealRef = useRef<{ id: string; until: number } | null>(null);
+  const alignReveal = useCallback(() => {
+    const pending = revealRef.current;
+    if (!pending) {
+      return;
+    }
+    const scroller = resultsScrollRef.current;
+    const section = scroller
+      ? [...scroller.querySelectorAll<HTMLElement>("[data-machine-section]")].find(
+          (node) => node.dataset.machineSection === pending.id,
+        )
+      : undefined;
+    if (!scroller || !section || performance.now() > pending.until) {
+      revealRef.current = null;
+      return;
+    }
+    // The rects are real px and scrollTop is shell px: the interface scale
+    // sits between the two.
+    const scale = getUiScale();
+    const gap =
+      (section.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / scale;
+    if (Math.abs(gap) <=3) {
+      revealRef.current = null;
+      return;
+    }
+    scroller.scrollTo({ top: scroller.scrollTop + gap, behavior: "smooth" });
+  }, []);
+  useLayoutEffect(alignReveal);
+
+  // A chip is "this machine": everything else folds, which the paged list can
+  // actually reach (a jump down the whole result set would sit on top of cards
+  // that have not paged in yet). RecipeBrowser owns which selection that is.
+  const selectedChipCount = recipeMapChips.reduce(
+    (n, chip) => (chip.selected ? n + 1 : n),
+    0,
+  );
+  const goToRecipeMap = useCallback(
+    (recipeMap: string) => {
+      playBoardSound("tick");
+      onPickRecipeMap(recipeMap);
+      revealRef.current = { id: recipeMap, until: performance.now() + REVEAL_FOLLOW_MS };
+    },
+    [onPickRecipeMap],
+  );
+
+  // The Generators chip stays a show/hide: its list is short and is not part
+  // of the map selection.
+  const goToGenerators = useCallback(() => {
+    toggleGenerators();
+    revealRef.current = { id: GENERATORS_SECTION_ID, until: performance.now() + REVEAL_FOLLOW_MS };
+  }, [toggleGenerators]);
+
   // Controls are built once and placed in both layouts.
-  // The chips are a multi-select: each toggles its machine's recipes, and
-  // All is select-all / select-none. Unselecting one chip keeps the rest.
+  // A machine chip leaves only its machine showing; All is select-all /
+  // select-none; the Generators chip shows or hides the generator list.
   const machineChipRow = (
     <>
       <MachineChip
@@ -887,7 +956,8 @@ export function RecipeSearchOverlay({
           label={t("Generators")}
           count={powerHits.length}
           active={generatorsSelected}
-          onClick={toggleGenerators}
+          onClick={goToGenerators}
+          title={generatorsSelected ? t("Hide the generators") : t("Show the generators")}
           iconNode={<Zap className="h-4 w-4 fill-current text-amber-400" aria-hidden />}
         />
       ) : null}
@@ -898,8 +968,13 @@ export function RecipeSearchOverlay({
           count={chip.count}
           icon={chip.icon}
           active={chip.selected}
-          onClick={() => hideRecipeMap(chip.id)}
-          onHover={() => onRecipeMapHover(chip.id)}
+          onClick={() => goToRecipeMap(chip.id)}
+          title={
+            chip.selected && selectedChipCount === 1 && !allRecipeMapsSelected
+              ? t("Show every machine")
+              : t("Show only the {machine} recipes", { machine: chip.label })
+          }
+          onHover={() => onRecipeMapHover(chip.id, "chip")}
         />
       ))}
     </>
@@ -1116,6 +1191,12 @@ export function RecipeSearchOverlay({
             ].join(" ")}
             ref={resultsScrollRef}
             onScroll={handleResultsScroll}
+            onPointerDown={() => {
+              revealRef.current = null;
+            }}
+            onWheel={() => {
+              revealRef.current = null;
+            }}
           >
             {queryError ? (
               <div className="border-2 border-[var(--mc-47)] bg-[var(--mc-71)] p-3 text-sm shadow-[inset_1px_1px_0_var(--mc-93),inset_-1px_-1px_0_var(--mc-47)]">
@@ -1131,7 +1212,7 @@ export function RecipeSearchOverlay({
                   // Generators are not recipes, but they are a section like
                   // any other: the bolt is their machine face, the same
                   // header folds them, and their chip up top agrees.
-                  <section className="mb-3">
+                  <section className="mb-3" data-machine-section={GENERATORS_SECTION_ID}>
                     <MachineSectionHeader
                       label={t("Generators")}
                       count={powerHits.length}
@@ -1217,6 +1298,7 @@ export function RecipeSearchOverlay({
                         <section
                           key={section.id}
                           className="mb-3"
+                          data-machine-section={section.id}
                           data-awaiting-page={awaited > 0 ? "" : undefined}
                         >
                           <MachineSectionHeader
@@ -1225,7 +1307,7 @@ export function RecipeSearchOverlay({
                             icon={section.icon}
                             open={section.open}
                             onToggle={() => hideRecipeMap(section.id)}
-                            onHover={() => onRecipeMapHover(section.id)}
+                            onHover={() => onRecipeMapHover(section.id, "fold")}
                           />
                           {section.open && (section.recipes.length > 0 || awaited > 0) ? (
                             <div
@@ -1752,12 +1834,15 @@ function MachineSectionHeader({
   // STICKY: the title rides the top of the scroll until the next pushes it
   // off, on the panel's ground so cards pass underneath. Same height open or
   // folded, so a fold never shifts the titles below.
+  // The title is the fold control; the chip above jumps here instead.
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onToggle}
       onMouseEnter={onHover}
       aria-expanded={open}
+      title={open ? t("Hide {label}", { label }) : t("Show {label}", { label })}
       className={[
         "sticky top-0 z-10 mb-1.5 flex h-11 w-full items-center gap-2.5 border-t-4 bg-[#101215] pt-1 text-left",
         open ? "border-[var(--mc-61)]" : "border-[var(--mc-33)] opacity-40 hover:opacity-75",
@@ -1806,6 +1891,7 @@ function MachineChip({
   active,
   onClick,
   onHover,
+  title,
 }: {
   label: string;
   count?: number;
@@ -1815,6 +1901,7 @@ function MachineChip({
   active: boolean;
   onClick: () => void;
   onHover?: () => void;
+  title?: string;
 }) {
   return (
     <button
@@ -1822,6 +1909,7 @@ function MachineChip({
       onClick={onClick}
       onMouseEnter={onHover}
       aria-pressed={active}
+      title={title}
       className={[
         "flex shrink-0 items-center gap-1.5 border-2 py-0.5 pl-0.5 pr-2 text-[13px] font-bold",
         active
