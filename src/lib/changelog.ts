@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.7.7",
+    date: "2026-12-13",
+    headline: "Adds the Railcraft boilers",
+    notes: [
+      "Pick the build on the card, from 1 to 36 tanks, low or high pressure.",
+    ],
+  },
+  {
     version: "1.7.6",
     date: "2026-12-09",
     headline: "One chip shows one machine, and EU per item counts real burn",
