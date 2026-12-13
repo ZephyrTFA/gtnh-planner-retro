@@ -316,6 +316,13 @@
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/biogas-e6c9141b3528.png",
    "dominantColor": "#a09249"
   },
+  "Biofuel": {
+   "kind": "fluid",
+   "id": "biofuel",
+   "displayName": "Biofuel",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/biofuel-c1632510ba15.png",
+   "dominantColor": "#23a5ae"
+  },
   "Biogas": {
    "kind": "fluid",
    "id": "ic2biogas",
@@ -350,6 +357,13 @@
    "displayName": "Blaze Rod",
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/blaze_rod-22b7aac2c61a.png",
    "dominantColor": "#953d01"
+  },
+  "Blazing Pyrotheum": {
+   "kind": "fluid",
+   "id": "pyrotheum",
+   "displayName": "Blazing Pyrotheum",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/blazing_pyrotheum-280fc7f3b887.png",
+   "dominantColor": "#ebc124"
   },
   "Block of Cactus Coke": {
    "kind": "item",
@@ -1233,6 +1247,13 @@
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/fiery_tears-f35ec5cb3e31.png",
    "dominantColor": "#5c2e2e"
   },
+  "Fire Water": {
+   "kind": "fluid",
+   "id": "fire_water",
+   "displayName": "Fire Water",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/fire_water-1c0bb7e01f52.png",
+   "dominantColor": "#4d2808"
+  },
   "Fish Oil": {
    "kind": "fluid",
    "id": "fishoil",
@@ -1316,6 +1337,13 @@
    "displayName": "Francium Hydroxide Dust",
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/francium_hydroxide_dust-fb3cd7a47e4e.png",
    "dominantColor": "#823621"
+  },
+  "Fuel": {
+   "kind": "fluid",
+   "id": "fuel",
+   "displayName": "Fuel",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/fuel-a8480c1b94e5.png",
+   "dominantColor": "#6b6700"
   },
   "Fuel Rod (Depleted Excited Plutonium)": {
    "kind": "item",
@@ -1589,6 +1617,13 @@
    "displayName": "Holmium Plasma",
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/holmium_plasma-da1cbc592bd7.png",
    "dominantColor": "#1408a2"
+  },
+  "Hootch": {
+   "kind": "fluid",
+   "id": "hootch",
+   "displayName": "Hootch",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/hootch-72650f7db4fd.png",
+   "dominantColor": "#8e8e8e"
   },
   "Hot Coolant": {
    "kind": "fluid",
@@ -3619,6 +3654,13 @@
    "displayName": "Rhugnor Plasma",
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/rhugnor_plasma-e83313a0eb2c.png",
    "dominantColor": "#b100fa"
+  },
+  "Rocket Fuel": {
+   "kind": "fluid",
+   "id": "rocket_fuel",
+   "displayName": "Rocket Fuel",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/rocket_fuel-b72029920d94.png",
+   "dominantColor": "#3e3e26"
   },
   "RP-1 (red)": {
    "kind": "fluid",

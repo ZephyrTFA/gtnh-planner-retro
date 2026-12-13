@@ -6,6 +6,7 @@ import { msg } from "@/lib/i18n";
 import { engineSources } from "./sources/engines";
 import { endgameSources } from "./sources/endgame";
 import { passiveSources, reactorSources } from "./sources/reactors";
+import { railcraftBoilerSources } from "./sources/railcraft-boilers";
 import { singleblockSources } from "./sources/singleblocks";
 import { sofcSources } from "./sources/sofc";
 import { steamMakerSources } from "./sources/steam-makers";
@@ -27,6 +28,7 @@ export const POWER_SOURCES: PowerSourceDefinition[] = [
   ...engineSources,
   ...sofcSources,
   ...steamMakerSources,
+  ...railcraftBoilerSources,
   ...turbineSources,
   ...reactorSources,
   ...passiveSources,

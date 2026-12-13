@@ -313,6 +313,18 @@
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/large_coal_boiler-215309f2d0f8.png",
    "dominantColor": "#522c21"
   },
+  "railcraft-solid-boiler": {
+   "id": "railcraft:machine.beta@5",
+   "displayName": "Solid Fueled Boiler Firebox",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/solid_fueled_boiler_firebox-19dca2d277ff.png",
+   "dominantColor": "#333333"
+  },
+  "railcraft-liquid-boiler": {
+   "id": "railcraft:machine.beta@6",
+   "displayName": "Liquid Fueled Boiler Firebox",
+   "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/liquid_fueled_boiler_firebox-5d0dcbed3eb1.png",
+   "dominantColor": "#3e3e3e"
+  },
   "lava-boiler": {
    "id": "gregtech:gt.blockmachines@102",
    "displayName": "Reinforced Lava Boiler",

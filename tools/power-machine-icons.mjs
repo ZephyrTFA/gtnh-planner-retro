@@ -78,6 +78,8 @@ const MACHINES = {
   antimatter: { query: "antimatter", id: "goodgenerator:antimatterannihilationmatrix" },
   "small-coal-boiler": { query: "small coal boiler", id: "gregtech:gt.blockmachines@100" },
   "large-coal-boiler": { query: "large coal boiler", id: "gregtech:gt.blockmachines@101" },
+  "railcraft-solid-boiler": { query: "solid fueled boiler firebox", id: "railcraft:machine.beta@5" },
+  "railcraft-liquid-boiler": { query: "liquid fueled boiler firebox", id: "railcraft:machine.beta@6" },
   "lava-boiler": { query: "lava boiler", id: "gregtech:gt.blockmachines@102" },
   "solar-boiler": { query: "solar boiler", id: "gregtech:gt.blockmachines@105" },
   "advanced-boiler": { query: "advanced boiler", id: "gregtech:gt.blockmachines@753" },

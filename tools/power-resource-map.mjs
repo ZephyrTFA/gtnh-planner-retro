@@ -140,6 +140,17 @@ const AUX_NAMES = [
   ["Blank Slate", "item"],
   ["Apple", "item"],
   ["Stick", "item"],
+  // The Railcraft liquid firebox: only what the pack registers with
+  // FuelManager (Railcraft's own list, GT++'s bio diesel, EnderIO's IMC trio).
+  ["Creosote Oil", "fluid"],
+  ["Ethanol", "fluid"],
+  ["Biofuel", "fluid"],
+  ["Bio Diesel", "fluid"],
+  ["Hootch", "fluid"],
+  ["Fuel", "fluid"],
+  ["Blazing Pyrotheum", "fluid"],
+  ["Rocket Fuel", "fluid"],
+  ["Fire Water", "fluid"],
   // The LNR's depleted fuel returns, litre for litre with the fuel burned.
   ["Thorium Based Liquid Fuel (Depleted)", "fluid"],
   ["Uranium Based Liquid Fuel (Depleted)", "fluid"],

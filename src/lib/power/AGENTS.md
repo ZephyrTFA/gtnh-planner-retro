@@ -13,6 +13,12 @@
 - Tooltips can lie (the ECE's lubricant line) and the workbook can be wrong (MOX rods);
   the Java wins.
 - `boilerFuels`: `euPerItem` is burn ticks, `burnTime` is large-boiler seconds.
+- The Railcraft boilers are not in the workbook: they come from Railcraft's own
+  `SteamBoiler`/`TileBoiler` (pinned `Railcraft-9.17.36.jar`). The build knob is the tank
+  stack's size, which drives fuel, water, steam and warm-up together; low pressure runs
+  500 C on a16-tick cycle, high pressure1000 C on8. The pack's `railcraft.cfg` ships
+  `fuelPerSteamMultiplier` at1.0, not the code default of8.0. Liquid fuels are only what
+  the pack registers with `FuelManager` (Railcraft, GT++, EnderIO); lava is not one.
 - On load, `resynthesizePowerRecipes` must run before `dropCrossFormConnections`, or power
   cards lose their fuel wires. A cloned power card remints its owned recipe.
 - The closed-plan rule waives unwired power outputs, or old generators load dead.
@@ -24,3 +30,4 @@
   unresolved name shows as a stat, not a port.
 - Retiring a select option key needs `legacyKeys`: shipped plans store the old key.
 - Exam: `power.test.ts`, `rotor-data.test.ts` and each `sources/*.test.ts` (Java values).
+  `sources/railcraft-boilers.test.ts` pins the six patterns, the cycle math and the warm-up.
