@@ -10,6 +10,11 @@ import {
 import { getOverclockedRecipeStats } from "@/lib/solver/overclock";
 import { buildMachineContext, getMachineParallelMultiplier } from "@/lib/solver/machine-effects";
 import { applyMachineHandlerToRecipe } from "./recipe-rules";
+import {
+  applyCropSupplyInputs,
+  cropsNhHarvesterFromTiers,
+  getCropsNhStats,
+} from "./passive-production";
 
 /**
  * The recipe's input amount, restated in the units of the substitute actually
@@ -70,6 +75,17 @@ export function applyRecipeInputOverrides(
   }
   if (hasChemicalPlantCatalyst(overridden)) {
     return applyChemicalPlantCatalystWear(overridden, node as FactoryNode);
+  }
+  const cropStats = getCropsNhStats(overridden);
+  if (cropStats) {
+    const setup = cropsNhHarvesterFromTiers(
+      node.machineConfigTiers,
+      node.machineHandlerId,
+      cropStats.minSeedBedTier,
+      cropStats.subSoil !== undefined,
+    );
+    const stats = getOverclockedRecipeStats(overridden, node as FactoryNode);
+    return applyCropSupplyInputs(overridden, setup, node.machineConfigTiers, stats.durationTicks / 20);
   }
   return overridden;
 }

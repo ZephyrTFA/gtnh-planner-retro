@@ -1,4 +1,4 @@
-import { msg } from "@/lib/i18n";
+import { msg, t } from "@/lib/i18n";
 import { TGS_MACHINE_TYPE } from "@/lib/machines/tree-growth-simulator";
 import { applyInputConsumeChances } from "./input-chance";
 import type {
@@ -40,6 +40,13 @@ export const CROP_IF_OVERCLOCK_CONTROL_ID = "cropIfOverclocks";
  * = 0`); a Fertilization Unit forces enriched fertilizer and therefore fed.
  */
 export const CROP_IF_FERTILIZED_CONTROL_ID = "cropIfFertilized";
+/**
+ * Which fluid the harvester is plumbed to, `none` by default so a plan keeps
+ * the old assumption of water and fertilizer that simply appear. Opting in
+ * adds the input port and bills the drink (`cropsNhSupplyPerCrop`).
+ */
+export const CROP_WATER_SUPPLY_CONTROL_ID = "cropWaterSupply";
+export const CROP_FERTILIZER_SUPPLY_CONTROL_ID = "cropFertilizerSupply";
 
 export const CROP_HARVESTER_MANAGER_ID = "crop-manager";
 export const CROP_HARVESTER_INDUSTRIAL_FARM_ID = "crop-industrial-farm";
@@ -90,6 +97,8 @@ const CROP_CONTROL_IDS = new Set([
   CROP_IF_ENVIRONMENT_UNIT_CONTROL_ID,
   CROP_IF_OVERCLOCK_CONTROL_ID,
   CROP_IF_FERTILIZED_CONTROL_ID,
+  CROP_WATER_SUPPLY_CONTROL_ID,
+  CROP_FERTILIZER_SUPPLY_CONTROL_ID,
 ]);
 
 const BEE_CONTROL_IDS = new Set([
@@ -720,6 +729,186 @@ export function cropsNhHarvesterTierName(tierIndex: number): string {
   return VOLTAGE_TIER_NAMES[tierIndex] ?? "MAX";
 }
 
+// -- Fluid supply ---------------------------------------------------------
+
+/**
+ * The fluids CropsNH will actually take, with the potency each fills per
+ * litre (`PotencyLoader.postInit`). Both harvesters store POTENCY rather than
+ * litres, so a more potent fluid goes that much further: distilled water
+ * fills at twice the rate, enriched fertilizer at ten.
+ */
+interface CropSupplyFluid {
+  key: string;
+  /** Dataset fluid id, so the port, the wire and the drawer all match. */
+  id: string;
+  /** The dataset's own display name; the UI translates resources by id. */
+  name: string;
+  potency: number;
+}
+
+const CROP_HYDRATION_FLUIDS: CropSupplyFluid[] = [
+  { key: "water", id: "water", name: "Water", potency: 1 },
+  { key: "distilled", id: "ic2distilledwater", name: "Distilled Water", potency: 2 },
+];
+
+const CROP_FERTILIZER_FLUIDS: CropSupplyFluid[] = [
+  { key: "fertilizer", id: "cropsnh.fertilizer", name: "Fertilizer", potency: 1 },
+  { key: "enriched", id: "cropsnh.enrichedfertilizer", name: "Enriched Fertilizer", potency: 10 },
+];
+
+/**
+ * A Fertilizer Unit reads `FertilizerRegistry.fertilizerUnitInstance`, which
+ * registers enriched fertilizer ALONE, at potency1: the unit both demands the
+ * better fluid and burns ten times the volume the plain registry would.
+ */
+const FERTILIZER_UNIT_FLUID: CropSupplyFluid = {
+  key: "enriched",
+  id: "cropsnh.enrichedfertilizer",
+  name: "Enriched Fertilizer",
+  potency: 1,
+};
+
+export const CROP_SUPPLY_NONE_KEY = "none";
+
+/**
+ * `BlockSeedBed.WATER_CONSUMPTION_LOOKUP`: `ceil(getCapacity(tier) *
+ * 0.390625)` of both fluids per farm cycle, and `getCapacity` is the same
+ * square the planner already counts (`cropsNhSquarePerTier`).
+ */
+export function cropsNhSeedBedConsumption(tierIndex: number): number {
+  return Math.ceil(cropsNhSquarePerTier(tierIndex) * 0.390625);
+}
+
+/** `MTEIndustrialFarm.checkProcessingFarmMode` sets `mMaxProgresstime = 100`. */
+const FARM_CYCLE_SECONDS = 100 / 20;
+/**
+ * `TileEntityCropSticks` growth-ticks every 256 ticks and drops one water and
+ * one fertilizer each time, so a stick drinks exactly that much in steady
+ * state and the manager only tops up what fell.
+ */
+const STICK_FLUID_PER_SECOND = 20 / 256;
+
+export interface CropSupplyDemand {
+  /** Litres per second of the chosen hydration fluid, per planted crop. */
+  waterPerCrop: number;
+  /** Litres per second of the chosen fertilizer fluid, per planted crop. */
+  fertilizerPerCrop: number;
+  water: CropSupplyFluid | undefined;
+  fertilizer: CropSupplyFluid | undefined;
+  /**
+   * A Fertilizer Unit will not run on plain fertilizer: the farm fails the
+   * cycle (`NOT_ENOUGH_ENRICHED_FERTILIZER`) rather than drink it.
+   */
+  unitRefusesFertilizer: boolean;
+}
+
+function supplyFluid(
+  tiers: Record<string, string | undefined> | undefined,
+  controlId: string,
+  fluids: CropSupplyFluid[],
+): CropSupplyFluid | undefined {
+  const key = tiers?.[controlId];
+  return key === undefined || key === CROP_SUPPLY_NONE_KEY
+    ? undefined
+    : fluids.find((fluid) => fluid.key === key);
+}
+
+/**
+ * What the harvester drinks for each crop the card plants, at the fluids the
+ * card is plumbed to. Both harvesters are billed PER CROP because that is the
+ * unit a crop card scales by (`cropsNhHarvesterMachineCount`): a stick under a
+ * Crop Manager drinks its own decay, and a farm's fixed per-cycle drink is
+ * spread over the crops its seed bed holds, exactly as `cropsNhEutPerCrop`
+ * spreads its power draw.
+ */
+export function cropsNhSupplyPerCrop(
+  setup: CropHarvesterSetup,
+  tiers: Record<string, string | undefined> | undefined,
+): CropSupplyDemand {
+  const water = supplyFluid(tiers, CROP_WATER_SUPPLY_CONTROL_ID, CROP_HYDRATION_FLUIDS);
+  const unit = setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID && setup.fertilizerUnits > 0;
+  const chosen = supplyFluid(tiers, CROP_FERTILIZER_SUPPLY_CONTROL_ID, CROP_FERTILIZER_FLUIDS);
+  const fertilizer = unit ? FERTILIZER_UNIT_FLUID : chosen;
+  const crops = Math.max(1, cropsNhCropsPerMachine(setup));
+  if (setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID) {
+    // `getWaterPotencyNeededPerCycle`: ceil(consumption * 2^overclocks), and
+    // the overclocks are the farm's own rung count, the same factor that
+    // doubles its output (`cropsNhGrowthSpeedMultiplier`).
+    const potency = Math.ceil(
+      cropsNhSeedBedConsumption(setup.tierIndex) * 2 ** setup.overclocks,
+    );
+    const perSecond = potency / FARM_CYCLE_SECONDS / crops;
+    return {
+      waterPerCrop: water ? perSecond / water.potency : 0,
+      fertilizerPerCrop: fertilizer ? perSecond / fertilizer.potency : 0,
+      water,
+      fertilizer,
+      unitRefusesFertilizer: unit && chosen !== undefined && chosen.key !== FERTILIZER_UNIT_FLUID.key,
+    };
+  }
+  const perSecond = STICK_FLUID_PER_SECOND;
+  return {
+    waterPerCrop: water ? perSecond / water.potency : 0,
+    fertilizerPerCrop: fertilizer ? perSecond / fertilizer.potency : 0,
+    water,
+    fertilizer,
+    unitRefusesFertilizer: false,
+  };
+}
+
+/**
+ * The supply inputs a crop card bills when the player opts in: the drink for
+ * one craft (`craftSeconds` long) of every crop the card plants. With both
+ * selects left on `none` the recipe comes back untouched, which is the
+ * behaviour every plan saved before these knobs has.
+ */
+const supplied = new WeakSet<Recipe>();
+
+export function applyCropSupplyInputs(
+  recipe: Recipe,
+  setup: CropHarvesterSetup,
+  tiers: Record<string, string | undefined> | undefined,
+  craftSeconds: number,
+): Recipe {
+  if (supplied.has(recipe) || !(craftSeconds > 0)) {
+    return recipe;
+  }
+  const demand = cropsNhSupplyPerCrop(setup, tiers);
+  const inputs = [...recipe.inputs];
+  for (const [fluid, perCrop, note] of [
+    [demand.water, demand.waterPerCrop, undefined],
+    [
+      demand.fertilizer,
+      demand.fertilizerPerCrop,
+      demand.unitRefusesFertilizer
+        ? t("A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.")
+        : undefined,
+    ],
+  ] as const) {
+    if (!fluid || !(perCrop > 0)) {
+      continue;
+    }
+    const tooltip = [t("Drinks {rate} L/s per crop at these settings.", { rate: formatSupplyRate(perCrop) })];
+    if (note) {
+      tooltip.push(note);
+    }
+    inputs.push({
+      kind: "fluid",
+      id: fluid.id,
+      amount: perCrop * craftSeconds,
+      displayName: fluid.name,
+      tooltip,
+    });
+  }
+  const result = { ...recipe, inputs };
+  supplied.add(result);
+  return result;
+}
+
+function formatSupplyRate(perSecond: number): string {
+  return perSecond >= 10 ? perSecond.toFixed(0) : perSecond.toFixed(2);
+}
+
 function gtVoltage(tierIndex: number): number {
   return 8 * 4 ** Math.max(0, tierIndex);
 }
@@ -1133,6 +1322,7 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
           // the LV one).
           itemName: (tierName) => CROP_MANAGER_ITEM_NAMES[tierName] ?? "Basic Crop Manager",
         }),
+        ...cropSupplyControls(),
       ],
     },
     {
@@ -1214,9 +1404,61 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
               ? "No Overclocked Growth Acceleration Unit"
               : `Overclocked Growth Acceleration Unit at ${count} overclock${count > 1 ? "s" : ""} (x${2 ** count} speed)`,
         }),
+        ...cropSupplyControls(),
       ],
     },
   ];
+}
+
+/**
+ * The two fluid-supply selects. `None` is the first rung and the default, so a
+ * card keeps the old assumption that water and fertilizer simply show up and
+ * grows no input port until the player asks for the bill.
+ */
+function cropSupplyControls(): MachineConfigControl[] {
+  const supplyOption = (controlId: string, fluid: CropSupplyFluid) =>
+    fluidOption(fluid.key, fluid.name, controlId, fluid.id, fluid.name);
+  return [
+    selectControl({
+      id: CROP_WATER_SUPPLY_CONTROL_ID,
+      label: msg("Water In"),
+      defaultKey: CROP_SUPPLY_NONE_KEY,
+      tiers: [
+        option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_WATER_SUPPLY_CONTROL_ID, "Water"),
+        ...CROP_HYDRATION_FLUIDS.map((fluid) => supplyOption(CROP_WATER_SUPPLY_CONTROL_ID, fluid)),
+      ],
+    }),
+    selectControl({
+      id: CROP_FERTILIZER_SUPPLY_CONTROL_ID,
+      label: msg("Fert In"),
+      defaultKey: CROP_SUPPLY_NONE_KEY,
+      tiers: [
+        option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_FERTILIZER_SUPPLY_CONTROL_ID, "Fertilizer"),
+        ...CROP_FERTILIZER_FLUIDS.map((fluid) => supplyOption(CROP_FERTILIZER_SUPPLY_CONTROL_ID, fluid)),
+      ],
+    }),
+  ];
+}
+
+/** A supply rung whose face is the real dataset fluid rather than an item. */
+function fluidOption(
+  key: string,
+  label: string,
+  controlId: string,
+  fluidId: string,
+  fluidName: string,
+): MachineConfigTierOption {
+  return {
+    key,
+    label,
+    resource: {
+      kind: "fluid",
+      id: fluidId,
+      amount: 1,
+      displayName: fluidName,
+      tooltip: [label],
+    },
+  };
 }
 
 function enrichBeeProductionRecipe(recipe: Recipe): Recipe {

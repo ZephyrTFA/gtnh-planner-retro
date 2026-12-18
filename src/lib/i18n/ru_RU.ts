@@ -2202,6 +2202,10 @@ const catalog: Catalog = {
   "One drink": "Один глоток",
   "Nothing to drink: no source block beside it and no rain.": "Пить нечего: рядом нет блока воды и нет дождя.",
   "Only fills while it actually rains.": "Наполняется, только когда идёт дождь.",
+  "Water In": "Вода (вход)",
+  "Fert In": "Удобрение (вход)",
+  "Drinks {rate} L/s per crop at these settings.": "Пьёт {rate} л/с на каждое растение при этих настройках.",
+  "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "Блок удобрений работает на обогащённом удобрении: обычное остановит ферму.",
 };
 
 export default catalog;

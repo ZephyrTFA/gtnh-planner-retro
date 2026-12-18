@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import type { FactoryProject, Recipe } from "@/lib/model/types";
+import { applyRecipeInputOverrides } from "@/lib/model/recipe-input-overrides";
+import { normalizeLoadedProject } from "@/lib/model/project-normalize";
+import {
+  CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+  CROP_HARVESTER_MANAGER_ID,
+  cropsNhCropsPerMachine,
+  cropsNhHarvesterFromTiers,
+  cropsNhSeedBedConsumption,
+  cropsNhSupplyPerCrop,
+  enrichPassiveProductionRecipe,
+} from "@/lib/model/passive-production";
+
+/**
+ * The crop card's opt-in fluid supply, against cropsnh-2.0.140.jar:
+ * `MTEIndustrialFarm.checkProcessingFarmMode` (a 100-tick cycle needing
+ * `BlockSeedBed` consumption x 2^overclocks of each fluid's potency) and
+ * `MTECropManager` with `TileEntityCropSticks` (a stick drops one water and
+ * one fertilizer per 256-tick growth tick, which is all the manager refills).
+ * Fluid potencies are `PotencyLoader.postInit`.
+ */
+function farmSetup(tiers: Record<string, string>) {
+  return cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_INDUSTRIAL_FARM_ID);
+}
+
+function managerSetup(tiers: Record<string, string>) {
+  return cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_MANAGER_ID);
+}
+
+function fluidInput(recipe: Recipe, id: string) {
+  return recipe.inputs.find((input) => input.kind === "fluid" && input.id === id);
+}
+
+describe("BlockSeedBed consumption", () => {
+  it("is ceil(capacity * 25/64) of both fluids per farm cycle", () => {
+    expect(cropsNhSeedBedConsumption(2)).toBe(88);
+    expect(cropsNhSeedBedConsumption(3)).toBe(142);
+    expect(cropsNhSeedBedConsumption(7)).toBe(479);
+    expect(cropsNhSeedBedConsumption(13)).toBe(1360);
+  });
+});
+
+describe("Industrial Farm supply", () => {
+  it("bills nothing until a fluid is chosen, so an old plan is untouched", () => {
+    const demand = cropsNhSupplyPerCrop(farmSetup({ cropSeedBedTier: "2" }), {});
+    expect(demand.waterPerCrop).toBe(0);
+    expect(demand.fertilizerPerCrop).toBe(0);
+  });
+
+  it("drinks its seed bed's whole cycle share spread over the crops it holds", () => {
+    const setup = farmSetup({ cropSeedBedTier: "2" });
+    const demand = cropsNhSupplyPerCrop(setup, { cropWaterSupply: "water" });
+    // 88 potency per 100 ticks over 225 crop positions.
+    expect(cropsNhCropsPerMachine(setup)).toBe(225);
+    expect(demand.waterPerCrop).toBeCloseTo(88 / 5 / 225, 12);
+    // The whole farm, at 17.6 L/s.
+    expect(demand.waterPerCrop * 225).toBeCloseTo(17.6, 10);
+  });
+
+  it("doubles the drink with every overclock rung, next to its output", () => {
+    const setup = farmSetup({ cropSeedBedTier: "7", cropIfOverclocks: "3" });
+    const demand = cropsNhSupplyPerCrop(setup, { cropWaterSupply: "water" });
+    const whole = demand.waterPerCrop * cropsNhCropsPerMachine(setup);
+    expect(whole).toBeCloseTo((Math.ceil(479 * 8) / 5), 10);
+  });
+
+  it("goes half as deep on distilled water and a tenth on enriched fertilizer", () => {
+    const setup = farmSetup({ cropSeedBedTier: "2" });
+    const plain = cropsNhSupplyPerCrop(setup, { cropWaterSupply: "water" });
+    const distilled = cropsNhSupplyPerCrop(setup, { cropWaterSupply: "distilled" });
+    expect(distilled.waterPerCrop).toBeCloseTo(plain.waterPerCrop / 2, 12);
+    const enriched = cropsNhSupplyPerCrop(setup, { cropFertilizerSupply: "enriched" });
+    expect(enriched.fertilizerPerCrop).toBeCloseTo(plain.waterPerCrop / 10, 12);
+  });
+
+  it("forces enriched fertilizer at potency 1 once a Fertilizer Unit is built", () => {
+    const unit = farmSetup({ cropSeedBedTier: "2", cropIfFertilizerUnits: "1" });
+    const demand = cropsNhSupplyPerCrop(unit, { cropFertilizerSupply: "fertilizer" });
+    // The unit's registry knows enriched alone, so the farm drinks the full
+    // cycle amount of it and refuses what the card was plumbed to.
+    expect(demand.fertilizer?.id).toBe("cropsnh.enrichedfertilizer");
+    expect(demand.fertilizerPerCrop * 225).toBeCloseTo(88 / 5, 10);
+    expect(demand.unitRefusesFertilizer).toBe(true);
+  });
+});
+
+describe("Crop Manager supply", () => {
+  it("drinks exactly what its crop sticks decay", () => {
+    const setup = managerSetup({ cropManagerTier: "1" });
+    const demand = cropsNhSupplyPerCrop(setup, {
+      cropWaterSupply: "water",
+      cropFertilizerSupply: "fertilizer",
+    });
+    // One of each per 256-tick growth tick, per stick.
+    expect(cropsNhCropsPerMachine(setup)).toBe(362);
+    expect(demand.waterPerCrop).toBeCloseTo(20 / 256, 12);
+    expect(demand.fertilizerPerCrop).toBeCloseTo(20 / 256, 12);
+    // A full LV manager: 362 sticks at 28.28 L/s of each.
+    expect(demand.waterPerCrop * 362).toBeCloseTo(28.28125, 10);
+  });
+
+  it("does not care how wet the crops are, only how many there are", () => {
+    const setup = managerSetup({ cropManagerTier: "1" });
+    const dry = cropsNhSupplyPerCrop(setup, { cropWaterSupply: "water" });
+    const wet = cropsNhSupplyPerCrop(
+      { ...setup },
+      { cropWaterSupply: "water", cropWater: "100" },
+    );
+    expect(dry.waterPerCrop).toBe(wet.waterPerCrop);
+  });
+});
+
+describe("the crop card's input port", () => {
+  const argentia = (): Recipe =>
+    enrichPassiveProductionRecipe({
+      id: "crop-test",
+      name: "Crop Farm: Argentia Leaf",
+      kind: "crop_produce",
+      category: "cropsnh-crop",
+      machineType: "Crop Farm",
+      minimumTier: "NONE",
+      durationTicks: 256,
+      eut: 0,
+      inputs: [{ kind: "item", id: "seed", amount: 1, displayName: "Argentia Seeds" }],
+      outputs: [
+        { kind: "item", id: "cropsnh:materialleaf@26", amount: 2.29, displayName: "Argentia Leaf" },
+      ],
+      metadata: {
+        cropsNh: {
+          tier: 7,
+          growthPoints: 1400,
+          dropChance: 0.6983373,
+          growthCycleTicks: 256,
+          growthMultiplier: 1,
+          drops: [{ id: "cropsnh:materialleaf@26", stackSize: 1, weight: 10000 }],
+        },
+      },
+      source: { recipeMap: "Crop Farm" },
+    });
+
+  it("adds no fluid input while both selects read none", () => {
+    const recipe = applyRecipeInputOverrides(argentia(), {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_MANAGER_ID,
+      machineConfigTiers: {},
+    });
+    expect(recipe.inputs).toHaveLength(1);
+  });
+
+  it("bills the drink over the card's own cycle, so the rate reads per second", () => {
+    const node = {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_MANAGER_ID,
+      machineConfigTiers: { cropManagerTier: "1", cropWaterSupply: "water" },
+    };
+    const recipe = applyRecipeInputOverrides(argentia(), node);
+    const water = fluidInput(recipe, "water");
+    expect(water?.displayName).toBe("Water");
+    // The default card runs one crop's harvest in 256 ticks, so one craft is
+    // 12.8 s of drinking.
+    expect(water?.amount).toBeCloseTo((20 / 256) * (256 / 20), 10);
+    expect(water?.tooltip?.[0]).toContain("0.08");
+  });
+
+  it("is idempotent, so a second pass over the same recipe adds no port", () => {
+    const once = applyRecipeInputOverrides(argentia(), {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_MANAGER_ID,
+      machineConfigTiers: { cropWaterSupply: "water" },
+    });
+    const twice = applyRecipeInputOverrides(once, {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_MANAGER_ID,
+      machineConfigTiers: { cropWaterSupply: "water" },
+    });
+    expect(twice.inputs.filter((input) => input.kind === "fluid")).toHaveLength(1);
+  });
+
+  it("keeps a saved wire into the port, and drops one when the supply is off", () => {
+    const project = (supply: string) =>
+      normalizeLoadedProject({
+        schemaVersion: 1,
+        id: "crop-supply",
+        name: "Crop supply",
+        recipes: [argentia()],
+        nodes: [
+          {
+            id: "n-crop",
+            recipeId: "crop-test",
+            machineHandlerId: CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+            machineCount: 10,
+            parallel: 1,
+            overclockTier: "MV",
+            enabled: true,
+            position: { x: 0, y: 0 },
+            machineConfigTiers: { cropSeedBedTier: "2", cropWaterSupply: supply },
+          },
+        ],
+        storages: [
+          {
+            id: "st-water",
+            kind: "fluid",
+            resourceId: "water",
+            displayName: "Water",
+            position: { x: -400, y: 0 },
+          },
+        ],
+        edges: [
+          {
+            id: "e-water",
+            source: "st-water",
+            target: "n-crop",
+            sourceHandle: "output:fluid:water",
+            targetHandle: "input:fluid:water",
+            resourceKind: "fluid",
+            resourceId: "water",
+            label: "Water",
+          },
+        ],
+        pockets: [],
+        annotations: [],
+        fuelProfiles: [],
+      } as unknown as FactoryProject);
+
+    // The port the player opted into is real, so its wire survives the load.
+    expect(project("water").edges).toHaveLength(1);
+    // With the supply back off the card has no fluid slot, and the cross-form
+    // drop takes the wire with it.
+    expect(project("none").edges).toHaveLength(0);
+  });
+});

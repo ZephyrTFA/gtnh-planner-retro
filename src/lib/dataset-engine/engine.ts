@@ -347,7 +347,9 @@ const CROP_HARVESTER_COMPONENT_PATTERN =
   /^(Seed Bed|Growth Acceleration Unit|Fertilization Unit|Advanced Harvesting Unit|Environmental Enhancement Unit|Overclocked Growth Acceleration Unit) \(|Crop Manager/;
 
 // Faces for the crop card's own knobs (growth, gain, water, fertilizer, sky,
-// biome) - `cropsNhAnalyticControls` names these; extend both together.
+// biome) and for the two fluid-supply selects (the real hydration and
+// fertilizer fluids) - `cropsNhAnalyticControls` and `cropSupplyControls` name
+// these; extend both together.
 const CROP_KNOB_FACE_NAMES = new Set([
   "Crop Sticks",
   "Plant Lens",
@@ -355,6 +357,10 @@ const CROP_KNOB_FACE_NAMES = new Set([
   "Fertilizer",
   "Daylight Detector",
   "Grass Block",
+  // Fluids, matched by kind as well as name on the client.
+  "Water",
+  "Distilled Water",
+  "Enriched Fertilizer",
 ]);
 
 function isCropHarvesterComponent(displayName: string | undefined) {

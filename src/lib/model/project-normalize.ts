@@ -2,7 +2,7 @@ import { normalizeProductionGroups } from "./production-groups";
 import { normalizeFullFarms } from "./full-farms";
 import { normalizeProjectHatchInputs } from "@/lib/solver/hatch-input";
 import type { FactoryProject, RecipeInput } from "./types";
-import { switchesSlotToOwnProduct } from "./recipe-input-overrides";
+import { applyRecipeInputOverrides, switchesSlotToOwnProduct } from "./recipe-input-overrides";
 import { energyHatchTypeExistsAtTier } from "@/lib/machines/energy-hatches";
 import { normalizeProjectFuelProfiles } from "./fuels";
 import { isCustomRateRecipe, releaseCustomRates } from "./custom-rate";
@@ -392,8 +392,17 @@ function dropCrossFormConnections(project: FactoryProject): FactoryProject {
     if (isTrashRecipe(recipe)) {
       return true;
     }
-    const slots = side === "source" ? recipe.outputs : recipe.inputs;
-    return slots.some((slot) => slot.kind === kind);
+    const stored = side === "source" ? recipe.outputs : recipe.inputs;
+    if (stored.some((slot) => slot.kind === kind)) {
+      return true;
+    }
+    // A machine can bill an input the recipe never carried: the Bacterial Vat's
+    // radio hatch material, a crop card's opt-in water and fertilizer. Those
+    // ports are real, so a wire into one is honest and must survive the load.
+    if (side === "source") {
+      return false;
+    }
+    return applyRecipeInputOverrides(recipe, node!).inputs.some((slot) => slot.kind === kind);
   };
 
   const edges = project.edges.filter(

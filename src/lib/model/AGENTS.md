@@ -67,3 +67,22 @@ cans to trash drawers, stored setup rules dropped, cross-form wires dropped). Un
 are stripped by the Zod schema on import, paste and server paths, not here; IndexedDB
 loads are not schema-parsed. Old plans must keep opening: add a migration rather than
 breaking a schema.
+
+The cross-form wire drop asks the card for a slot of the wire's kind, so it must ask
+`applyRecipeInputOverrides` too: a machine that bills an input the recipe never carried
+(the Bacterial Vat's hatch material, a crop card's opt-in water and fertilizer) has a real
+port, and a saved wire into it is honest. `crop-supply.test.ts` pins both directions.
+
+## Crops (passive-production.ts)
+
+- Water and fertilizer are OPT-IN inputs on both harvesters (`cropWaterSupply`,
+  `cropFertilizerSupply`, `none` first): a card keeps the old assumption that the fluids
+  simply appear until the player picks one, so no saved plan grows a port.
+- Rates are per PLANTED CROP, because that is the unit a crop card scales by
+  (`cropsNhHarvesterMachineCount`): a stick under a Crop Manager drinks its own decay
+  (one of each fluid per 256-tick growth tick), and a farm's fixed 100-tick cycle is
+  spread over the crops its seed bed holds, the same way `cropsNhEutPerCrop` spreads
+  its power.
+- Fluids fill POTENCY, not litres (`PotencyLoader`): distilled water is worth 2,
+  enriched fertilizer 10, and a Fertilizer Unit's own registry knows enriched alone at
+  1, so the unit demands it and drinks ten times the volume.

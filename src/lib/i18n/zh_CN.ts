@@ -2202,6 +2202,10 @@ const catalog: Catalog = {
   "One drink": "每次饮用",
   "Nothing to drink: no source block beside it and no rain.": "没水可喝：旁边没有水源方块，也没下雨。",
   "Only fills while it actually rains.": "只有真的下雨时才会注水。",
+  "Water In": "供水",
+  "Fert In": "供肥",
+  "Drinks {rate} L/s per crop at these settings.": "按这些设置，每株作物喝 {rate} L/s。",
+  "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "施肥单元只认浓缩肥料，普通肥料会让农场停摆。",
 };
 
 export default catalog;
