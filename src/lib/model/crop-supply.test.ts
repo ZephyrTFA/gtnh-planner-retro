@@ -42,10 +42,18 @@ describe("BlockSeedBed consumption", () => {
 });
 
 describe("Industrial Farm supply", () => {
-  it("bills nothing until a fluid is chosen, so an old plan is untouched", () => {
-    const demand = cropsNhSupplyPerCrop(farmSetup({ cropSeedBedTier: "2" }), {});
+  it("drinks fertilizer by default and water only when it is asked for", () => {
+    const setup = farmSetup({ cropSeedBedTier: "2" });
+    const demand = cropsNhSupplyPerCrop(setup, {});
     expect(demand.waterPerCrop).toBe(0);
-    expect(demand.fertilizerPerCrop).toBe(0);
+    // The +10 food the card shows comes from this line, module or no module.
+    expect(demand.fertilizer?.id).toBe("cropsnh.fertilizer");
+    expect(demand.fertilizerPerCrop * 225).toBeCloseTo(88 / 5, 10);
+    // Saying none takes the port away again, which is what a plan that wants
+    // the old free-fluid assumption does.
+    expect(
+      cropsNhSupplyPerCrop(setup, { cropFertilizerSupply: "none" }).fertilizerPerCrop,
+    ).toBe(0);
   });
 
   it("drinks its seed bed's whole cycle share spread over the crops it holds", () => {
@@ -56,6 +64,15 @@ describe("Industrial Farm supply", () => {
     expect(demand.waterPerCrop).toBeCloseTo(88 / 5 / 225, 12);
     // The whole farm, at 17.6 L/s.
     expect(demand.waterPerCrop * 225).toBeCloseTo(17.6, 10);
+  });
+
+  it("keeps a plan that already refused fertilizer refusing it", () => {
+    const setup = farmSetup({ cropSeedBedTier: "2", cropIfFertilized: "no" });
+    const demand = cropsNhSupplyPerCrop(setup, { cropSeedBedTier: "2", cropIfFertilized: "no" });
+    // Before the knob existed, `Fert: None` was how a player said there is no
+    // fertilizer line, so it stands in for the missing key.
+    expect(demand.fertilizer).toBeUndefined();
+    expect(demand.fertilizerPerCrop).toBe(0);
   });
 
   it("doubles the drink with every overclock rung, next to its output", () => {
@@ -177,8 +194,8 @@ describe("the crop card's input port", () => {
     expect(twice.inputs.filter((input) => input.kind === "fluid")).toHaveLength(1);
   });
 
-  it("keeps a saved wire into the port, and drops one when the supply is off", () => {
-    const project = (supply: string) =>
+  it("keeps a saved wire into the port, and drops one when both supplies are off", () => {
+    const project = (waterSupply: string, fertilizerSupply: string) =>
       normalizeLoadedProject({
         schemaVersion: 1,
         id: "crop-supply",
@@ -194,7 +211,11 @@ describe("the crop card's input port", () => {
             overclockTier: "MV",
             enabled: true,
             position: { x: 0, y: 0 },
-            machineConfigTiers: { cropSeedBedTier: "2", cropWaterSupply: supply },
+            machineConfigTiers: {
+              cropSeedBedTier: "2",
+              cropWaterSupply: waterSupply,
+              cropFertilizerSupply: fertilizerSupply,
+            },
           },
         ],
         storages: [
@@ -224,9 +245,9 @@ describe("the crop card's input port", () => {
       } as unknown as FactoryProject);
 
     // The port the player opted into is real, so its wire survives the load.
-    expect(project("water").edges).toHaveLength(1);
-    // With the supply back off the card has no fluid slot, and the cross-form
-    // drop takes the wire with it.
-    expect(project("none").edges).toHaveLength(0);
+    expect(project("water", "fertilizer").edges).toHaveLength(1);
+    // With both supplies off the card has no fluid slot at all, and the
+    // cross-form drop takes the wire with it.
+    expect(project("none", "none").edges).toHaveLength(0);
   });
 });

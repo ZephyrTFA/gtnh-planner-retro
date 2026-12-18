@@ -75,9 +75,16 @@ port, and a saved wire into it is honest. `crop-supply.test.ts` pins both direct
 
 ## Crops (passive-production.ts)
 
-- Water and fertilizer are OPT-IN inputs on both harvesters (`cropWaterSupply`,
-  `cropFertilizerSupply`, `none` first): a card keeps the old assumption that the fluids
-  simply appear until the player picks one, so no saved plan grows a port.
+- Water is OPT-IN (`cropWaterSupply`, `none` first): a card keeps the old
+  assumption of water that simply appears until the player picks a fluid.
+- Fertilizer is a farm DEFAULT (`cropFertilizerSupply`, plain Fertilizer):
+  `getNutrientScore` grants the +10 food from the fluid in the hatches
+  (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a Fertilizer Unit,
+  module or no module, so the fed rate a farm card shows has a drink behind it.
+  The `Fert: Fed / None` rung only speaks when no fluid is piped, and a plan
+  saved before the knob existed with the rung on `None` reads as no line at all
+  (`fertilizerSupplyDefault`). A Crop Manager leaves it off: its slots eat item
+  fertilizer when its tank is empty.
 - Rates are per PLANTED CROP, because that is the unit a crop card scales by
   (`cropsNhHarvesterMachineCount`): a stick under a Crop Manager drinks its own decay
   (one of each fluid per 256-tick growth tick), and a farm's fixed 100-tick cycle is

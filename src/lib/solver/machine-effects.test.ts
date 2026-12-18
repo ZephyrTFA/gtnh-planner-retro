@@ -777,14 +777,23 @@ describe("CropsNH harvesters", () => {
     expect(bonus("humid")).toBe(14);
   });
 
-  it("only grants the farm's fertilizer food while fertilizer is fed", () => {
+  it("grants the farm's fertilizer food from the pipe, the unit or the rung", () => {
     const env = (tiers: Record<string, string>) =>
       cropsNhHarvesterEnvironment(
         cropsNhHarvesterFromTiers(tiers, "crop-industrial-farm"),
         cropsNhEnvironmentFromTiers(tiers),
       ).fertilizer;
+    // A farm drinks plain Fertilizer by default, so its fed rate has a line
+    // behind it (`hasFertilizer = fertilizerPotencyMissing <= 0`).
     expect(env({ cropSeedBedTier: "2" })).toBe(200);
+    // With no line at all the stored rung is the assumption, and it defaults
+    // to fed; only saying no to both drops the +10 food.
     expect(env({ cropSeedBedTier: "2", cropIfFertilized: "no" })).toBe(0);
+    expect(env({ cropSeedBedTier: "2", cropFertilizerSupply: "none" })).toBe(200);
+    // A pipe grants the food even when the rung says the farm is unfed.
+    expect(
+      env({ cropSeedBedTier: "2", cropIfFertilized: "no", cropFertilizerSupply: "fertilizer" }),
+    ).toBe(200);
     // A Fertilization Unit runs on enriched fertilizer, so it forces fed.
     expect(
       env({ cropSeedBedTier: "3", cropIfFertilized: "no", cropIfFertilizerUnits: "1" }),

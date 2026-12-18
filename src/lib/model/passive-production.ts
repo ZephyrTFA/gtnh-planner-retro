@@ -590,8 +590,19 @@ export function cropsNhHarvesterFromTiers(
   const environmentUnits = take(clampInt(read(CROP_IF_ENVIRONMENT_UNIT_CONTROL_ID, 0), 0, MAX_ENVIRONMENTAL_UNITS));
   const growthUnits =
     overclocks > 0 ? 0 : take(clampInt(read(CROP_IF_GROWTH_UNIT_CONTROL_ID, 0), 0, slots));
+  // `getNutrientScore` grants the +10 fertilizer food from the fluid in the
+  // hatches (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a
+  // Fertilizer Unit's own supply. The stored rung only speaks when neither
+  // does: it is the assumption for a farm with no fertilizer line at all.
   const fertilized =
-    fertilizerUnits > 0 || tiers?.[CROP_IF_FERTILIZED_CONTROL_ID] !== "no";
+    fertilizerUnits > 0 ||
+    supplyFluid(
+      tiers,
+      CROP_FERTILIZER_SUPPLY_CONTROL_ID,
+      CROP_FERTILIZER_FLUIDS,
+      fertilizerSupplyDefault(id, tiers),
+    ) !== undefined ||
+    tiers?.[CROP_IF_FERTILIZED_CONTROL_ID] !== "no";
   return {
     id,
     tierIndex,
@@ -769,6 +780,24 @@ const FERTILIZER_UNIT_FLUID: CropSupplyFluid = {
 };
 
 export const CROP_SUPPLY_NONE_KEY = "none";
+const FARM_FERTILIZER_SUPPLY_DEFAULT = "fertilizer";
+/**
+ * Which fertilizer a plan reads when it never touched the knob. A farm drinks
+ * plain Fertilizer, because its fed rate comes from the line; a plan saved
+ * before the knob existed and dialed to `Fert: None` meant "no fertilizer at
+ * all", so that rung stands in for the missing key rather than gaining a bill
+ * the player already refused.
+ */
+function fertilizerSupplyDefault(
+  setupId: CropHarvesterId,
+  tiers: Record<string, string | undefined> | undefined,
+): string {
+  if (setupId !== CROP_HARVESTER_INDUSTRIAL_FARM_ID) return CROP_SUPPLY_NONE_KEY;
+  return tiers?.[CROP_FERTILIZER_SUPPLY_CONTROL_ID] === undefined &&
+    tiers?.[CROP_IF_FERTILIZED_CONTROL_ID] === "no"
+    ? CROP_SUPPLY_NONE_KEY
+    : FARM_FERTILIZER_SUPPLY_DEFAULT;
+}
 
 /**
  * `BlockSeedBed.WATER_CONSUMPTION_LOOKUP`: `ceil(getCapacity(tier) *
@@ -806,9 +835,10 @@ function supplyFluid(
   tiers: Record<string, string | undefined> | undefined,
   controlId: string,
   fluids: CropSupplyFluid[],
+  defaultKey: string,
 ): CropSupplyFluid | undefined {
-  const key = tiers?.[controlId];
-  return key === undefined || key === CROP_SUPPLY_NONE_KEY
+  const key = tiers?.[controlId] ?? defaultKey;
+  return key === CROP_SUPPLY_NONE_KEY
     ? undefined
     : fluids.find((fluid) => fluid.key === key);
 }
@@ -825,12 +855,23 @@ export function cropsNhSupplyPerCrop(
   setup: CropHarvesterSetup,
   tiers: Record<string, string | undefined> | undefined,
 ): CropSupplyDemand {
-  const water = supplyFluid(tiers, CROP_WATER_SUPPLY_CONTROL_ID, CROP_HYDRATION_FLUIDS);
-  const unit = setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID && setup.fertilizerUnits > 0;
-  const chosen = supplyFluid(tiers, CROP_FERTILIZER_SUPPLY_CONTROL_ID, CROP_FERTILIZER_FLUIDS);
+  const farm = setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID;
+  const water = supplyFluid(
+    tiers,
+    CROP_WATER_SUPPLY_CONTROL_ID,
+    CROP_HYDRATION_FLUIDS,
+    CROP_SUPPLY_NONE_KEY,
+  );
+  const unit = farm && setup.fertilizerUnits > 0;
+  const chosen = supplyFluid(
+    tiers,
+    CROP_FERTILIZER_SUPPLY_CONTROL_ID,
+    CROP_FERTILIZER_FLUIDS,
+    farm ? fertilizerSupplyDefault(setup.id, tiers) : CROP_SUPPLY_NONE_KEY,
+  );
   const fertilizer = unit ? FERTILIZER_UNIT_FLUID : chosen;
   const crops = Math.max(1, cropsNhCropsPerMachine(setup));
-  if (setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID) {
+  if (farm) {
     // `getWaterPotencyNeededPerCycle`: ceil(consumption * 2^overclocks), and
     // the overclocks are the farm's own rung count, the same factor that
     // doubles its output (`cropsNhGrowthSpeedMultiplier`).
@@ -843,7 +884,9 @@ export function cropsNhSupplyPerCrop(
       fertilizerPerCrop: fertilizer ? perSecond / fertilizer.potency : 0,
       water,
       fertilizer,
-      unitRefusesFertilizer: unit && chosen !== undefined && chosen.key !== FERTILIZER_UNIT_FLUID.key,
+      // Only a choice the player actually made can be wrong for the unit; a
+      // build that never touched the knob follows the unit onto enriched.
+      unitRefusesFertilizer: unit && tiers?.[CROP_FERTILIZER_SUPPLY_CONTROL_ID] === "fertilizer",
     };
   }
   const perSecond = STICK_FLUID_PER_SECOND;
@@ -1322,7 +1365,7 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
           // the LV one).
           itemName: (tierName) => CROP_MANAGER_ITEM_NAMES[tierName] ?? "Basic Crop Manager",
         }),
-        ...cropSupplyControls(),
+        ...cropSupplyControls("world"),
       ],
     },
     {
@@ -1404,18 +1447,22 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
               ? "No Overclocked Growth Acceleration Unit"
               : `Overclocked Growth Acceleration Unit at ${count} overclock${count > 1 ? "s" : ""} (x${2 ** count} speed)`,
         }),
-        ...cropSupplyControls(),
+        ...cropSupplyControls("farm"),
       ],
     },
   ];
 }
 
 /**
- * The two fluid-supply selects. `None` is the first rung and the default, so a
- * card keeps the old assumption that water and fertilizer simply show up and
- * grows no input port until the player asks for the bill.
+ * The two fluid-supply selects. Water starts on `none` so a plan keeps the old
+ * assumption of water that simply appears; the farm's fertilizer starts ON,
+ * because `MTEIndustrialFarm.getNutrientScore` grants the +10 food from the
+ * FLUID (`hasFertilizer = fertilizerPotencyMissing <= 0`), module or no module,
+ * so the fed rate every farm card already shows has a drink behind it. A Crop
+ * Manager leaves it off: its four slots eat item fertilizer when nothing is
+ * piped (`MTECropManager.applyFertilizer` prefers liquid only when its tank has any).
  */
-function cropSupplyControls(): MachineConfigControl[] {
+function cropSupplyControls(mode: "farm" | "world"): MachineConfigControl[] {
   const supplyOption = (controlId: string, fluid: CropSupplyFluid) =>
     fluidOption(fluid.key, fluid.name, controlId, fluid.id, fluid.name);
   return [
@@ -1431,7 +1478,7 @@ function cropSupplyControls(): MachineConfigControl[] {
     selectControl({
       id: CROP_FERTILIZER_SUPPLY_CONTROL_ID,
       label: msg("Fert In"),
-      defaultKey: CROP_SUPPLY_NONE_KEY,
+      defaultKey: mode === "farm" ? "fertilizer" : CROP_SUPPLY_NONE_KEY,
       tiers: [
         option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_FERTILIZER_SUPPLY_CONTROL_ID, "Fertilizer"),
         ...CROP_FERTILIZER_FLUIDS.map((fluid) => supplyOption(CROP_FERTILIZER_SUPPLY_CONTROL_ID, fluid)),
