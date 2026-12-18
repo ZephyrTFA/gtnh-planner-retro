@@ -83,9 +83,16 @@ export function applyRecipeInputOverrides(
       node.machineHandlerId,
       cropStats.minSeedBedTier,
       cropStats.subSoil !== undefined,
+      node.cropFertilizerSupplied,
     );
     const stats = getOverclockedRecipeStats(overridden, node as FactoryNode);
-    return applyCropSupplyInputs(overridden, setup, node.machineConfigTiers, stats.durationTicks / 20);
+    return applyCropSupplyInputs(
+      overridden,
+      setup,
+      node.machineConfigTiers,
+      stats.durationTicks / 20,
+      node.cropFertilizerSupplied,
+    );
   }
   return overridden;
 }

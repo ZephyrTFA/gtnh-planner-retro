@@ -105,6 +105,7 @@ import {
 } from "@/lib/import-export/plan-image";
 import { resolveExportFontCss } from "@/lib/import-export/export-fonts";
 import {
+  cropFertilizerLineForNode,
   isRecipeInputConsumed,
   makeResourceKey,
   resourceMatchesInput,
@@ -662,8 +663,24 @@ function flowHeatFor(
  * Which scale a line is measured on. Fluids move in litres and everything else
  * in whole units, so they are ranged apart; aspects are counted like items.
  */
-function flowBucketFor(kind: ResourceKind): "item" | "fluid" {
-  return kind === "fluid" ? "fluid" : "item";
+function flowBucketFor(kind: ResourceKind): "item" | "fluid" {  return kind === "fluid" ? "fluid" : "item";
+}
+
+/**
+ * The card's view of its own fertilizer line, so the rate it shows is the rate
+ * the books solved. Cards without one come back as the very same node object,
+ * so the board's identity reuse is untouched for them.
+ */
+function cropCardWithFertilizerLine(
+  node: FactoryNode,
+  recipe: Recipe,
+  edges: FactoryEdge[],
+): FactoryNode {
+  const supplied = cropFertilizerLineForNode(node, recipe, edges);
+  if (supplied === undefined || node.cropFertilizerSupplied === supplied) {
+    return node;
+  }
+  return { ...node, cropFertilizerSupplied: supplied };
 }
 
 const RECIPE_SLOT_EDGE_OFFSET = 20;
@@ -2122,7 +2139,7 @@ export function FactoryFlow() {
           // RecipeNode's memo hold; this memo rebuilds on every hover and
           // solve, which would otherwise re-render every node on the board.
           data: reuseObjectIdentity(recipeNodeDataCache, node.id, {
-            projectNode: node,
+            projectNode: cropCardWithFertilizerLine(node, recipe, project.edges),
             recipe,
             result: result.nodes[node.id],
           }),

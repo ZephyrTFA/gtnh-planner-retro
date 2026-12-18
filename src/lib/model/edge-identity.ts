@@ -78,3 +78,21 @@ export function dedupeEdgeWires(edges: FactoryEdge[]): FactoryEdge[] {
 
   return kept.length === edges.length ? edges : kept;
 }
+
+/**
+ * Whether a wire reaches a card's port for that resource. An OPTIONAL input
+ * (`RecipeInput.optional`) asks this instead of trusting its own amount: the
+ * machine runs without the fluid, so an unwired port drinks nothing rather
+ * than starving the run.
+ */
+export function inputPortIsWired(
+  edges: Pick<FactoryEdge, "target" | "resourceKind" | "resourceId">[],
+  nodeId: string,
+  kind: string,
+  resourceId: string,
+): boolean {
+  return edges.some(
+    (edge) =>
+      edge.target === nodeId && edge.resourceKind === kind && edge.resourceId === resourceId,
+  );
+}

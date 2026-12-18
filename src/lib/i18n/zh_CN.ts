@@ -934,6 +934,7 @@ const catalog: Catalog = {
   "No output": "无输出",
   "no recipe": "无配方",
   "NO SUPPLY": "无供应",
+  "NO LINE": "未接线",
   "No supply connection required.": "无需连接供应。",
   "NO TAKER": "无接收方",
   "no wires": "无连线",
@@ -2206,6 +2207,8 @@ const catalog: Catalog = {
   "Fert In": "供肥",
   "Drinks {rate} L/s per crop at these settings.": "按这些设置，每株作物喝 {rate} L/s。",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "施肥单元只认浓缩肥料，普通肥料会让农场停摆。",
+  "Without this line the crops grow unfed: the farm loses the +10 food.": "没有这条管线，作物就是未施肥：农场少 +10 养分。",
+  "No line drawn: the crops grow unfed and the farm loses the +10 food.": "尚未接线：作物未施肥，农场少 +10 养分。",
 };
 
 export default catalog;

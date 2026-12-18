@@ -934,6 +934,7 @@ const catalog: Catalog = {
   "No output": "Нет выхода",
   "no recipe": "нет рецепта",
   "NO SUPPLY": "НЕТ ПОДАЧИ",
+  "NO LINE": "НЕТ ЛИНИИ",
   "No supply connection required.": "Подключение подачи не требуется.",
   "NO TAKER": "НЕКУДА",
   "no wires": "без связи",
@@ -2206,6 +2207,8 @@ const catalog: Catalog = {
   "Fert In": "Удобрение (вход)",
   "Drinks {rate} L/s per crop at these settings.": "Пьёт {rate} л/с на каждое растение при этих настройках.",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "Блок удобрений работает на обогащённом удобрении: обычное остановит ферму.",
+  "Without this line the crops grow unfed: the farm loses the +10 food.": "Без этой линии растения растут без подкормки: ферма теряет +10 питательности.",
+  "No line drawn: the crops grow unfed and the farm loses the +10 food.": "Линия не проведена: растения растут без подкормки, ферма теряет +10 питательности.",
 };
 
 export default catalog;

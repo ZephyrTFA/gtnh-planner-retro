@@ -7,7 +7,7 @@ import type {
   ResourceKind,
   ThroughputResult,
 } from "@/lib/model/types";
-import { isFreeRecipeInput, isOreDictionaryResource, isRecipeInputConsumed, makeResourceKey, resourceLabel } from "@/lib/model";
+import { isFreeRecipeInput, isOptionalRecipeInput, isOreDictionaryResource, isRecipeInputConsumed, makeResourceKey, resourceLabel } from "@/lib/model";
 import { getPoolProject, isPoolStorageId } from "@/lib/solver/pool-mode";
 import { findDeathSpirals, type DeathSpiral } from "./death-spiral";
 import { findClogLocks, type ClogLock } from "./clog-lock";
@@ -1736,6 +1736,11 @@ export interface RailPort {
    */
   unsupplied: boolean;
   /**
+   * An OPTIONAL input with no line: the machine runs without it at the rate
+   * the missing fluid costs, so the card says NO LINE rather than NO SUPPLY.
+   */
+  noLine?: boolean;
+  /**
    * This port's side is free (getSetupRules), or it is an inert free-input
    * row, so a bare slot here is not a to-do item. Outputs read this to keep
    * the NO TAKER mark off a slot the plan has an answer for.
@@ -1931,9 +1936,15 @@ export function buildRailPorts(
           : 1;
         if (!connected && !freeSide) {
           // Every bare slot marked, not one crowned: they are all equally the
-          // reason, and the card shows the whole list of wires to draw.
-          tone = "bind";
-          badge = { kind: "short", perSecond: nameplate };
+          // reason, and the card shows the whole list of wires to draw. An
+          // optional line is the exception: it slows the crop, it does not
+          // stop the machine, so it reads idle and says NO LINE.
+          if (isOptionalRecipeInput(resource)) {
+            tone = "idle";
+          } else {
+            tone = "bind";
+            badge = { kind: "short", perSecond: nameplate };
+          }
         } else if (isBinding) {
           tone = "bind";
           badge = { kind: "short", perSecond: verdict.binding?.shortfallPerSecond ?? 0 };
@@ -2034,7 +2045,11 @@ export function buildRailPorts(
         handleId: handleFor(side, { kind, id: resourceId }),
         resource,
         connected,
-        unsupplied: isInput && !connected && !freeSide,
+        // An OPTIONAL input is a line the machine can do without: a bare port
+        // costs the farm its +10 food, not its run, so it is marked as a
+        // missing line rather than a missing supply.
+        unsupplied: isInput && !connected && !freeSide && !isOptionalRecipeInput(resource),
+        noLine: isInput && !connected && !freeSide && isOptionalRecipeInput(resource),
         boundaryFree: freeSide,
         currentPerSecond,
         nameplatePerSecond: nameplate,
@@ -2103,6 +2118,39 @@ export function buildRailPorts(
           tone: "calm",
           showNameplate: false,
           free: true,
+        });
+      }
+    }
+
+    // An OPTIONAL input with no line is the opposite of a free one: it is a
+    // port you CAN wire, and the solve bills nothing while it stands bare. It
+    // gets its row back here, with a handle and no flow, marked NO LINE.
+    if (isInput) {
+      for (const resource of resources) {
+        const key = makeResourceKey(resource.kind, resource.id);
+        if (!isOptionalRecipeInput(resource) || seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        ports.push({
+          side,
+          key,
+          kind: resource.kind,
+          resourceId: resource.id,
+          displayName: resource.displayName ?? resource.id,
+          handleId: handleFor(side, { kind: resource.kind, id: resource.id }),
+          resource,
+          connected: false,
+          unsupplied: false,
+          noLine: !freeSide,
+          boundaryFree: freeSide,
+          currentPerSecond: 0,
+          nameplatePerSecond: 0,
+          wantedPerSecond: 0,
+          couldPerSecond: 0,
+          fillFraction: 0,
+          tone: "idle",
+          showNameplate: false,
         });
       }
     }

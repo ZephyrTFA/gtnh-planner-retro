@@ -38,7 +38,7 @@ function CropSourceStatsContent({
 }: {
   recipe: Recipe;
   handler?: Pick<MachineHandler, "id" | "label">;
-  node?: Pick<FactoryNode, "machineConfigTiers" | "machineCount">;
+  node?: Pick<FactoryNode, "machineConfigTiers" | "machineCount" | "cropFertilizerSupplied">;
   title?: string;
 }) {
   const t = useT();
@@ -60,6 +60,7 @@ function CropSourceStatsContent({
     handler?.id,
     stats.minSeedBedTier,
     stats.subSoil !== undefined,
+    node?.cropFertilizerSupplied,
   );
   const env = cropsNhHarvesterEnvironment(setup, cropsNhEnvironmentFromTiers(node?.machineConfigTiers));
   const supply = cropsNhNutrientScore(env) * 5;

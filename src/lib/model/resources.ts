@@ -1,5 +1,6 @@
 import type {
   Recipe,
+  RecipeInput,
   RecipeOutput,
   ResourceAmount,
   ResourceKey,
@@ -414,4 +415,15 @@ function normalizeResourceName(value: string): string {
 export function stripOreDictionaryPrefix(value: string | undefined): string | undefined {
   const stripped = value?.replace(/^Ore Dictionary:\s*/i, "").trim();
   return stripped || undefined;
+}
+
+/**
+ * An input the machine runs without: the crop farm's fertilizer line. Wired,
+ * it is billed and grants its effect; bare, it costs the effect and nothing
+ * else, so it must not read as a missing supply.
+ */
+export function isOptionalRecipeInput(
+  input: ResourceAmount | RecipeInput | RecipeOutput | undefined,
+): boolean {
+  return input !== undefined && "optional" in input && input.optional === true;
 }

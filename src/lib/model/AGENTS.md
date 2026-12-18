@@ -76,15 +76,19 @@ port, and a saved wire into it is honest. `crop-supply.test.ts` pins both direct
 ## Crops (passive-production.ts)
 
 - Water is OPT-IN (`cropWaterSupply`, `none` first): a card keeps the old
-  assumption of water that simply appears until the player picks a fluid.
-- Fertilizer is a farm DEFAULT (`cropFertilizerSupply`, plain Fertilizer):
-  `getNutrientScore` grants the +10 food from the fluid in the hatches
-  (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a Fertilizer Unit,
-  module or no module, so the fed rate a farm card shows has a drink behind it.
-  The `Fert: Fed / None` rung only speaks when no fluid is piped, and a plan
-  saved before the knob existed with the rung on `None` reads as no line at all
-  (`fertilizerSupplyDefault`). A Crop Manager leaves it off: its slots eat item
-  fertilizer when its tank is empty.
+  assumption of water that simply appears until the player picks a fluid. A bare
+  water port is a missing supply, which is what the game does (NOT_ENOUGH_WATER).
+- Fertilizer is a farm DEFAULT (`cropFertilizerSupply`, plain Fertilizer) and an
+  OPTIONAL port: `getNutrientScore` grants the +10 food from the fluid in the
+  hatches (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a Fertilizer
+  Unit, module or no module. So the line is what feeds the crops, and a farm
+  whose line is not drawn runs UNFED (slower, no bill, NO LINE on the port)
+  rather than stopping. `withCropFertilizerSupply` reads the wires into
+  `FactoryNode.cropFertilizerSupplied`; the card asks the same question through
+  `cropFertilizerLineForNode`, and `Fert: Fed / None` only speaks for a farm
+  with no line configured at all (`cropsNhFertilizerLineConfigured` hides the
+  chip once there is one). A Crop Manager leaves fertilizer off:
+  `MTECropManager.applyFertilizer` eats item fertilizer when its tank is empty.
 - Rates are per PLANTED CROP, because that is the unit a crop card scales by
   (`cropsNhHarvesterMachineCount`): a stick under a Crop Manager drinks its own decay
   (one of each fluid per 256-tick growth tick), and a farm's fixed 100-tick cycle is

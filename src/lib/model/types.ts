@@ -359,6 +359,14 @@ export interface FactoryNode {
   customRate?: { perSecond: number; mode: CustomRateMode };
   /** When set, Industrial Farm planting follows this many full seed beds. */
   cropFullFarmCount?: number;
+  /**
+   * Derived at solve time, never player state: whether a fertilizer line
+   * actually reaches this crop card's optional fertilizer port. The farm's
+   * +10 food comes from the fluid in its hatches, so an unwired port grows
+   * the crop unfed (`passive-production.ts`). Absent means "not worked out",
+   * which reads as fed, the assumption every plan before the port made.
+   */
+  cropFertilizerSupplied?: boolean;
   machineCount: number;
   parallel: number;
   overclockTier: MachineTier | string;

@@ -85,6 +85,11 @@ The verdict and ring-diagnosis code lives in `src/components/flow/` (`node-verdi
 - Shared machines: `expandSharedMachines` stands each extra section up as a hidden node;
   the ONLY coupling is a time row (`listSharedMachineGroups`): sections' acts sum to at
   most one. A section held by that row reads BUSY (`findBusySharer`).
+- An unwired OPTIONAL input (`RecipeInput.optional`, `isOptionalRecipeInput`) is the one
+  input the closed-plan rule does not pin: the solve bills no flow, so the machine runs
+  at the rate the missing fluid costs and the card marks the port NO LINE, not NO SUPPLY.
+  `withCropFertilizerSupply` reads the wires into `FactoryNode.cropFertilizerSupplied`
+  first, so card and books agree on whether the line is drawn.
 - Cell <-> fluid wires expand through a hidden free Tank (`expandCrossFormEdges`).
 - Ring diagnoses (`death-spiral.ts`, `clog-lock.ts`) stand down for an unfinished setup
   (a member with no power or a bare slot, `bare-slots.ts`). A card whose takers have all

@@ -74,6 +74,7 @@ type MachineEffectNode = Pick<FactoryNode, "machineConfigTiers" | "coilTier"> &
       | "powerEuT"
       | "hatchVoltageTier"
       | "hatchAmps"
+      | "cropFertilizerSupplied"
     >
   >;
 
@@ -155,7 +156,8 @@ export function buildMachineContext(
 
 export function getMachineOutputMultiplier(
   recipe: Pick<Recipe, "machineType" | "source" | "nei" | "machineConfigControls" | "metadata">,
-  node: Pick<FactoryNode, "machineConfigTiers"> & Partial<Pick<FactoryNode, "machineHandlerId">>,
+  node: Pick<FactoryNode, "machineConfigTiers"> &
+    Partial<Pick<FactoryNode, "machineHandlerId" | "cropFertilizerSupplied">>,
   output: RecipeOutput,
   tier: VoltageTier,
 ): number {
@@ -186,6 +188,7 @@ export function getMachineOutputMultiplier(
       node.machineHandlerId,
       cropStats.minSeedBedTier,
       cropStats.subSoil !== undefined,
+      node.cropFertilizerSupplied,
     );
     // A machine-only crop grown in the world drops NOTHING on harvest (the
     // guide's rule: they grow and spread, but only a spade gets seeds out),
@@ -529,6 +532,7 @@ export function getMachineDurationMultiplier(
       node.machineHandlerId,
       cropStats.minSeedBedTier,
       cropStats.subSoil !== undefined,
+      node.cropFertilizerSupplied,
     );
     const env = cropsNhHarvesterEnvironment(
       setup,

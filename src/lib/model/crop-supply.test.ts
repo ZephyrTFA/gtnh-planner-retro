@@ -6,10 +6,16 @@ import {
   CROP_HARVESTER_INDUSTRIAL_FARM_ID,
   CROP_HARVESTER_MANAGER_ID,
   cropsNhCropsPerMachine,
+  cropsNhEnvironmentFromTiers,
+  cropsNhHarvestTicks,
+  cropsNhHarvesterEnvironment,
   cropsNhHarvesterFromTiers,
   cropsNhSeedBedConsumption,
   cropsNhSupplyPerCrop,
+  cropFertilizerLineForNode,
   enrichPassiveProductionRecipe,
+  getCropsNhStats,
+  withCropFertilizerSupply,
 } from "@/lib/model/passive-production";
 
 /**
@@ -125,6 +131,129 @@ describe("Crop Manager supply", () => {
       { cropWaterSupply: "water", cropWater: "100" },
     );
     expect(dry.waterPerCrop).toBe(wet.waterPerCrop);
+  });
+});
+
+describe("an unwired fertilizer line", () => {
+  const argentia = (): Recipe =>
+    enrichPassiveProductionRecipe({
+      id: "crop-feed",
+      name: "Crop Farm: Argentia Leaf",
+      kind: "crop_produce",
+      category: "cropsnh-crop",
+      machineType: "Crop Farm",
+      minimumTier: "NONE",
+      durationTicks: 256,
+      eut: 0,
+      inputs: [{ kind: "item", id: "seed", amount: 1, displayName: "Argentia Seeds" }],
+      outputs: [
+        { kind: "item", id: "cropsnh:materialleaf@26", amount: 2.29, displayName: "Argentia Leaf" },
+      ],
+      metadata: {
+        cropsNh: {
+          tier: 7,
+          growthPoints: 1400,
+          dropChance: 0.6983373,
+          growthCycleTicks: 256,
+          growthMultiplier: 1,
+          drops: [{ id: "cropsnh:materialleaf@26", stackSize: 1, weight: 10000 }],
+        },
+      },
+      source: { recipeMap: "Crop Farm" },
+    });
+
+  const project = (wired: boolean): FactoryProject =>
+    ({
+      schemaVersion: 1,
+      id: "feed",
+      name: "Feed",
+      recipes: [argentia()],
+      nodes: [
+        {
+          id: "n-crop",
+          recipeId: "crop-feed",
+          machineHandlerId: CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+          machineCount: 225,
+          parallel: 1,
+          overclockTier: "MV",
+          enabled: true,
+          position: { x: 0, y: 0 },
+          machineConfigTiers: { cropSeedBedTier: "2" },
+        },
+      ],
+      storages: wired
+        ? [
+            {
+              id: "st-fert",
+              kind: "fluid",
+              resourceId: "cropsnh.fertilizer",
+              displayName: "Fertilizer",
+              position: { x: -400, y: 0 },
+            },
+          ]
+        : [],
+      edges: wired
+        ? [
+            {
+              id: "e-fert",
+              source: "st-fert",
+              target: "n-crop",
+              sourceHandle: "output:fluid:cropsnh.fertilizer",
+              targetHandle: "input:fluid:cropsnh.fertilizer",
+              resourceKind: "fluid",
+              resourceId: "cropsnh.fertilizer",
+              label: "Fertilizer",
+            },
+          ]
+        : [],
+      pockets: [],
+      annotations: [],
+      fuelProfiles: [],
+    }) as unknown as FactoryProject;
+
+  it("is read off the wires by the same question for card and solve", () => {
+    const node = project(true).nodes[0]!;
+    expect(cropFertilizerLineForNode(node, argentia(), project(true).edges)).toBe(true);
+    expect(cropFertilizerLineForNode(node, argentia(), project(false).edges)).toBe(false);
+    expect(withCropFertilizerSupply(project(true)).nodes[0]!.cropFertilizerSupplied).toBe(true);
+    expect(withCropFertilizerSupply(project(false)).nodes[0]!.cropFertilizerSupplied).toBe(false);
+  });
+
+  it("costs the +10 food, not the run", () => {
+    const tiers = { cropSeedBedTier: "2" };
+    const setup = (supplied?: boolean) =>
+      cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_INDUSTRIAL_FARM_ID, undefined, undefined, supplied);
+    const fed = cropsNhHarvesterEnvironment(setup(true), cropsNhEnvironmentFromTiers(tiers));
+    const unfed = cropsNhHarvesterEnvironment(setup(false), cropsNhEnvironmentFromTiers(tiers));
+    expect(fed.fertilizer).toBe(200);
+    expect(unfed.fertilizer).toBe(0);
+    // The crop still grows: the unfed score is the fed one minus the fertilizer
+    // term, so the farm is slower rather than stopped.
+    const stats = getCropsNhStats(argentia())!;
+    const fedTicks = cropsNhHarvestTicks(stats, fed);
+    const unfedTicks = cropsNhHarvestTicks(stats, unfed);
+    expect(fedTicks).toBeGreaterThan(0);
+    expect(unfedTicks).toBeGreaterThan(fedTicks);
+    expect(Number.isFinite(unfedTicks)).toBe(true);
+  });
+
+  it("keeps the port and drops the bill", () => {
+    const node = {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+      machineConfigTiers: { cropSeedBedTier: "2" },
+      cropFertilizerSupplied: false,
+    };
+    const recipe = applyRecipeInputOverrides(argentia(), node);
+    const fertilizer = recipe.inputs.find((input) => input.id === "cropsnh.fertilizer");
+    expect(fertilizer).toBeDefined();
+    expect(fertilizer?.amount).toBe(0);
+    expect(fertilizer?.optional).toBe(true);
+    // Wired, the same card drinks.
+    const fed = applyRecipeInputOverrides(argentia(), { ...node, cropFertilizerSupplied: true });
+    expect(
+      fed.inputs.find((input) => input.id === "cropsnh.fertilizer")?.amount,
+    ).toBeGreaterThan(0);
   });
 });
 
