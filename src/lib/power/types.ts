@@ -15,7 +15,8 @@ export type PowerGroupId =
   | "turbines"
   | "reactors"
   | "passive"
-  | "endgame";
+  | "endgame"
+  | "water";
 
 export interface PowerSelectOption {
   key: string;

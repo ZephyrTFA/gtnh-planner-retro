@@ -85,6 +85,12 @@ const MACHINES = {
   "advanced-boiler": { query: "advanced boiler", id: "gregtech:gt.blockmachines@753" },
   rtg: { query: "radioisotope", id: "gregtech:gt.blockmachines@869" },
   "dyson-swarm": { query: "dyson", id: "gregtech:gt.blockmachines@14001" },
+  // The water generators: the GT steam pump, Railcraft's tank, EnderIO's
+  // reservoir and Automagy's thirsty tank.
+  "steam-water-pump": { query: "water pump", id: "gregtech:gt.blockmachines@31085" },
+  "railcraft-water-tank": { query: "water tank siding", id: "railcraft:machine.alpha@14" },
+  "enderio-reservoir": { query: "reservoir", id: "enderio:blockreservoir" },
+  "thirsty-tank": { query: "thirsty tank", id: "automagy:blockthirstytank" },
 };
 
 const out = {};
@@ -97,7 +103,10 @@ for (const [sourceId, spec] of Object.entries(MACHINES)) {
     out[sourceId] = {
       id: found.id,
       displayName: found.displayName,
-      iconPath: found.iconPath,
+      // Datasets ship item art either as its own file or as a sheet tile;
+      // whichever the dataset serves is what the card can load.
+      ...(found.iconPath ? { iconPath: found.iconPath } : {}),
+      ...(found.iconAtlas ? { iconAtlas: found.iconAtlas } : {}),
       dominantColor: found.dominantColor,
     };
   } else {

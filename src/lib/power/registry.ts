@@ -11,6 +11,7 @@ import { singleblockSources } from "./sources/singleblocks";
 import { sofcSources } from "./sources/sofc";
 import { steamMakerSources } from "./sources/steam-makers";
 import { turbineSources } from "./sources/turbines";
+import { waterSources } from "./sources/water";
 import type { PowerGroupId, PowerSourceDefinition } from "./types";
 
 export const POWER_GROUPS: Array<{ id: PowerGroupId; name: string; blurb: string }> = [
@@ -21,6 +22,7 @@ export const POWER_GROUPS: Array<{ id: PowerGroupId; name: string; blurb: string
   { id: "reactors", name: msg("Reactors"), blurb: msg("Nuclear heat, pebbles and salts.") },
   { id: "passive", name: msg("Solar"), blurb: msg("Power from the sky.") },
   { id: "endgame", name: msg("Endgame"), blurb: msg("Naquadah, fusion, antimatter.") },
+  { id: "water", name: msg("Water"), blurb: msg("Water from steam, weather and a source block.") },
 ];
 
 export const POWER_SOURCES: PowerSourceDefinition[] = [
@@ -33,6 +35,7 @@ export const POWER_SOURCES: PowerSourceDefinition[] = [
   ...reactorSources,
   ...passiveSources,
   ...endgameSources,
+  ...waterSources,
 ];
 
 const byId = new Map(POWER_SOURCES.map((source) => [source.id, source]));

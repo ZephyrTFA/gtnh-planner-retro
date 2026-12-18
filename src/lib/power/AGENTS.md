@@ -29,5 +29,11 @@
 - New flow names resolve through `tools/power-resource-map.mjs` (`AUX_NAMES`); an
   unresolved name shows as a stat, not a port.
 - Retiring a select option key needs `legacyKeys`: shipped plans store the old key.
+- The `water` group is water generation, not power: the GT steam Water Pump, Railcraft's
+  Water Tank, the EnderIO Reservoir and Automagy's Thirsty Tank (`sources/water.ts`). None
+  has a recipe map, so none is in the dataset; each is a source here instead. Humidity is
+  the biome's `rainingStrength`, a dial the player sets, and every rate is float32 math.
+  The EnderIO build in this pack reads neither rain nor biome: its rate is flat.
 - Exam: `power.test.ts`, `rotor-data.test.ts` and each `sources/*.test.ts` (Java values).
-  `sources/railcraft-boilers.test.ts` pins the six patterns, the cycle math and the warm-up.
+  `sources/railcraft-boilers.test.ts` pins the six patterns, the cycle math and the warm-up;
+  `sources/water.test.ts` pins the four generators' truncation, floors and weather factors.

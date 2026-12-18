@@ -354,6 +354,62 @@
    "displayName": "Dyson Swarm Ground Unit",
    "iconPath": "/datasets/gtnh/local-2.9.0-beta-2/textures/rendered/dyson_swarm_ground_unit-ac01fe74b864.png",
    "dominantColor": "#006262"
+  },
+  "steam-water-pump": {
+   "id": "gregtech:gt.blockmachines@31085",
+   "displayName": "Water Pump",
+   "iconAtlas": {
+    "imagePath": "/datasets/gtnh/stable-2.9.0/textures/sheets/sheet-4d9b4e2b209fc673.webp",
+    "atlasWidth": 1024,
+    "atlasHeight": 1024,
+    "x": 896,
+    "y": 640,
+    "width": 128,
+    "height": 128
+   },
+   "dominantColor": "#482d16"
+  },
+  "railcraft-water-tank": {
+   "id": "railcraft:machine.alpha@14",
+   "displayName": "Water Tank Siding",
+   "iconAtlas": {
+    "imagePath": "/datasets/gtnh/stable-2.9.0/textures/sheets/sheet-448824670f857722.webp",
+    "atlasWidth": 1024,
+    "atlasHeight": 1024,
+    "x": 768,
+    "y": 768,
+    "width": 128,
+    "height": 128
+   },
+   "dominantColor": "#483620"
+  },
+  "enderio-reservoir": {
+   "id": "enderio:blockreservoir",
+   "displayName": "Reservoir",
+   "iconAtlas": {
+    "imagePath": "/datasets/gtnh/stable-2.9.0/textures/sheets/sheet-451c53f4f9775fac.webp",
+    "atlasWidth": 1024,
+    "atlasHeight": 1024,
+    "x": 896,
+    "y": 256,
+    "width": 128,
+    "height": 128
+   },
+   "dominantColor": "#222b2b"
+  },
+  "thirsty-tank": {
+   "id": "automagy:blockthirstytank",
+   "displayName": "Thirsty Tank",
+   "iconAtlas": {
+    "imagePath": "/datasets/gtnh/stable-2.9.0/textures/sheets/sheet-9650665697859ae9.webp",
+    "atlasWidth": 1024,
+    "atlasHeight": 1024,
+    "x": 384,
+    "y": 896,
+    "width": 128,
+    "height": 128
+   },
+   "dominantColor": "#2a2a2a"
   }
  }
 }
