@@ -926,5 +926,28 @@ describe("buildRailPorts", () => {
     expect(chokeRails.outputs[0]!.plug?.state).toBe("hungry");
     expect(chokeRails.outputs[0]!.plug?.askPerSecond).toBeCloseTo(340, 4);
   });
+
+  it("shows optimal consumption for an unwired optional input", () => {
+    const proj = project({ nodes: [machineNode("N")] });
+    const result = throughput(
+      { N: nodeResult({ operationRatePerSecond: 2, inputs: {} }) },
+      {},
+    );
+    const verdict = deriveNodeVerdict(proj, result, "N");
+    const rails = buildRailPorts(
+      proj,
+      result,
+      "N",
+      {
+        inputs: [{ kind: "fluid", id: "water", amount: 3, optional: true }],
+        outputs: [],
+      },
+      verdict,
+    );
+    const port = rails.inputs[0]!;
+    expect(port.noLine).toBe(true);
+    expect(port.currentPerSecond).toBe(0);
+    expect(port.nameplatePerSecond).toBe(6);
+  });
 });
 

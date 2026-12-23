@@ -3707,9 +3707,9 @@ export function PortChip({
     <EnergyReading euPerUnit={port.energyPerUnit!} kind={port.kind} unitSize={calmMode ? 10 : 8} />
   ) : (
     <MotionNumberText
-      values={[port.currentPerSecond, port.nameplatePerSecond]}
+      values={[port.noLine ? port.nameplatePerSecond : port.currentPerSecond, port.nameplatePerSecond]}
       render={(shown) => {
-        const current = shown[0] ?? port.currentPerSecond;
+        const current = shown[0] ?? (port.noLine ? port.nameplatePerSecond : port.currentPerSecond);
         const nameplate = shown[1] ?? port.nameplatePerSecond;
         return port.showNameplate && !calmMode
           ? `${formatSlotRateBare(current)} / ${formatSlotRate(nameplate, port.kind)}`
@@ -3881,8 +3881,8 @@ export function PortChip({
                 {t("NO SUPPLY")}
               </span>
             ) : port.noLine ? (
-              /* An optional line the player has not drawn: the crop grows
-                 unfed, which is a slower machine rather than a stuck one. */
+              /* An optional line the player has not drawn: the card shows
+                 optimal consumption while the solve leaves supply unconstrained. */
               <span className="block text-[7px] font-black leading-[8px] tracking-[0.5px] text-[var(--mc-ink-muted)]">
                 {t("NO LINE")}
               </span>

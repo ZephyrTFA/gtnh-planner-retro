@@ -418,9 +418,9 @@ export function stripOreDictionaryPrefix(value: string | undefined): string | un
 }
 
 /**
- * An input the machine runs without: the crop farm's fertilizer line. Wired,
- * it is billed and grants its effect; bare, it costs the effect and nothing
- * else, so it must not read as a missing supply.
+ * An input the machine runs without: the crop farm's fluid line. Wired, it is
+ * billed and grants its effect; bare, it is an infinite supply and must not
+ * read as a missing supply.
  */
 export function isOptionalRecipeInput(
   input: ResourceAmount | RecipeInput | RecipeOutput | undefined,

@@ -88,6 +88,7 @@ The verdict and ring-diagnosis code lives in `src/components/flow/` (`node-verdi
 - An unwired OPTIONAL input (`RecipeInput.optional`, `isOptionalRecipeInput`) is the one
   input the closed-plan rule does not pin: the solve bills no flow, so the machine runs
   at full rate with an infinite supply and the card marks the port NO LINE, not NO SUPPLY.
+  The card displays the optimal nameplate consumption while the actual flow stays zero.
   A wired optional input uses its full nameplate demand and is limited by the flow available
   on that line. `withCropFertilizerSupply` records the legacy wire state for card compatibility.
 - Cell <-> fluid wires expand through a hidden free Tank (`expandCrossFormEdges`).

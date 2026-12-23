@@ -1736,8 +1736,8 @@ export interface RailPort {
    */
   unsupplied: boolean;
   /**
-   * An OPTIONAL input with no line: the machine runs without it at the rate
-   * the missing fluid costs, so the card says NO LINE rather than NO SUPPLY.
+   * An OPTIONAL input with no line: infinite supply, so the card says NO LINE
+   * rather than NO SUPPLY and shows the optimal consumption rate.
    */
   noLine?: boolean;
   /**
@@ -1829,6 +1829,10 @@ export function buildRailPorts(
     const flows = isInput ? nodeResult?.inputs : nodeResult?.outputs;
     const resources = isInput ? displayRecipe.inputs : displayRecipe.outputs;
     const sideEdges = isInput ? incoming : outgoing;
+    const optimalInputRate = (resource: ResourceAmount) =>
+      isInput && isOptionalRecipeInput(resource)
+        ? (resource.amount ?? 0) * (nodeResult?.operationRatePerSecond ?? 0)
+        : 0;
     const ports: RailPort[] = [];
     const seen = new Set<string>();
 
@@ -2046,8 +2050,8 @@ export function buildRailPorts(
         resource,
         connected,
         // An OPTIONAL input is a line the machine can do without: a bare port
-        // costs the farm its +10 food, not its run, so it is marked as a
-        // missing line rather than a missing supply.
+        // is an infinite supply, so it is marked as a missing line rather than
+        // a missing supply.
         unsupplied: isInput && !connected && !freeSide && !isOptionalRecipeInput(resource),
         noLine: isInput && !connected && !freeSide && isOptionalRecipeInput(resource),
         boundaryFree: freeSide,
@@ -2084,7 +2088,7 @@ export function buildRailPorts(
           resource.kind,
           resource.id,
           resource.displayName,
-          0,
+          optimalInputRate(resource),
         );
       }
     }
@@ -2124,7 +2128,7 @@ export function buildRailPorts(
 
     // An OPTIONAL input with no line is the opposite of a free one: it is a
     // port you CAN wire, and the solve bills nothing while it stands bare. It
-    // gets its row back here, with a handle and no flow, marked NO LINE.
+    // gets its row back here with its optimal rate, marked NO LINE.
     if (isInput) {
       for (const resource of resources) {
         const key = makeResourceKey(resource.kind, resource.id);
@@ -2132,6 +2136,7 @@ export function buildRailPorts(
           continue;
         }
         seen.add(key);
+        const optimal = optimalInputRate(resource);
         ports.push({
           side,
           key,
@@ -2145,10 +2150,10 @@ export function buildRailPorts(
           noLine: !freeSide,
           boundaryFree: freeSide,
           currentPerSecond: 0,
-          nameplatePerSecond: 0,
-          wantedPerSecond: 0,
-          couldPerSecond: 0,
-          fillFraction: 0,
+          nameplatePerSecond: optimal,
+          wantedPerSecond: optimal,
+          couldPerSecond: optimal,
+          fillFraction: optimal > 0 ? 1 : 0,
           tone: "idle",
           showNameplate: false,
         });

@@ -361,10 +361,9 @@ export interface FactoryNode {
   cropFullFarmCount?: number;
   /**
    * Derived at solve time, never player state: whether a fertilizer line
-   * actually reaches this crop card's optional fertilizer port. The farm's
-   * +10 food comes from the fluid in its hatches, so an unwired port grows
-   * the crop unfed (`passive-production.ts`). Absent means "not worked out",
-   * which reads as fed, the assumption every plan before the port made.
+   * actually reaches this crop card's optional fertilizer port. This is legacy
+   * wire metadata; an unwired optional port is an infinite supply and does not
+   * make the crop unfed (`passive-production.ts`). Absent means "not worked out".
    */
   cropFertilizerSupplied?: boolean;
   machineCount: number;
