@@ -3,9 +3,10 @@ import type { MachineHandlerIconEntry, RecipeMapIconEntry } from "./types";
 
 /**
  * The addon a card's machine comes from, on an addon-set dataset. The chosen
- * handler's family says so when the map lists machines; a map with one machine
- * family carries no handlers (the card runs on a placeholder), so there the map
- * itself says whether every machine of it is an addon's.
+ * handler's family says so when the map lists machines; a map without usable
+ * handlers (an older export, no catalyst data, or an uncapped singleblock) runs
+ * on a placeholder, so there the map itself says whether every machine of it is
+ * an addon's.
  */
 export function machineAddon(
   icons: { machineHandlerIcons?: readonly MachineHandlerIconEntry[]; recipeMapIcons?: readonly RecipeMapIconEntry[] },

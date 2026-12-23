@@ -128,8 +128,9 @@ lists each dataset's `locales`. A version's source details come from its
 - Prefer data exported from NEI or the runtime over hand-written tables and fallbacks.
 - A missing recipe: check the raw oracle export first, then the mod source at the pack's
   exact GT tag.
-- A map with one uncapped machine family carries no `machineHandlers` by design; a lone
-  capped singleblock keeps its handler (below).
+- A map with one uncapped singleblock family carries no `machineHandlers` by design; a lone
+  capped singleblock keeps its handler (below). A lone multiblock always keeps its handler:
+  the app's fallback for a handler-less recipe is a singleblock named after the map.
 - Never parse tooltips globally. Multiblock stats come from tooltips only for catalysts
   flagged `multiblock` (`isMultiblockCatalyst` in `machine-configs.mjs`); singleblocks read
   only `Voltage IN` and `Machine Type`.

@@ -9,7 +9,7 @@ import {
 } from "./passive-production";
 import { getFusionMachine, getFusionRecipeMark, isFusionRecipe, normalizeFusionHandler } from "@/lib/machines/fusion";
 import { TGS_MACHINE_TYPE, tgsEuPerTick } from "@/lib/machines/tree-growth-simulator";
-import { GTNL_MAP_MACHINES } from "@/lib/machines/gtnl-steam";
+import { ADDON_MAP_MACHINES } from "@/lib/machines/addon-map-machines";
 import type {
   FactoryNode,
   MachineConfigControl,
@@ -79,7 +79,7 @@ export function getRecipeMachineHandlers(
   // A handler-less addon map whose one machine is known: that machine, a
   // multiblock, rather than a singleblock named after the map.
   const mapId = recipe.metadata?.recipeMapId;
-  const addonMachine = typeof mapId === "string" ? GTNL_MAP_MACHINES[mapId] : undefined;
+  const addonMachine = typeof mapId === "string" ? ADDON_MAP_MACHINES[mapId] : undefined;
   if (addonMachine) {
     return [{ id: slug(addonMachine), label: addonMachine, machineType: addonMachine, minimumTier: recipe.minimumTier, kind: "multiblock" }];
   }

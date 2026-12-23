@@ -39,6 +39,21 @@ describe("recipe machine handlers", () => {
     ]);
   });
 
+  it("uses the real multiblock for a handler-less addon map", () => {
+    const recipe = {
+      ...testRecipe("Adv Circuit Assembly Line (Actual recipe pool at runtime)"),
+      metadata: { recipeMapId: "tst.common.recipe.AdvCircuitAssemblyLineRecipeMap.name" },
+    };
+
+    expect(getRecipeMachineHandlers(recipe)).toEqual([
+      expect.objectContaining({
+        label: "Advanced Circuit Assembly Line",
+        machineType: "Advanced Circuit Assembly Line",
+        kind: "multiblock",
+      }),
+    ]);
+  });
+
   it("does not invent a category entry next to dataset handlers", () => {
     const recipe = {
       ...testRecipe("Blast Furnace"),

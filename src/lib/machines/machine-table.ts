@@ -2275,7 +2275,7 @@ const MACHINES: Record<string, MachineBehaviour> = {
     tierRecipes: () => 14,
   }),
   // The GTNL maps one machine runs, named after their machine by
-  // GTNL_MAP_MACHINES (gtnl-steam.ts). Classes that override none of the four
+  // ADDON_MAP_MACHINES (addon-map-machines.ts). Classes that override none of the four
   // run the base: 1 parallel (MTEMultiBlockBase), 4^oc EU, 1 / 2^oc duration.
   "Steam Carpenter": gtnlSteam({ tiered: false, parallels: () => 1, eu: (b) => b, duration: (b) => b, tierRecipes: () => 14 }),
   "Perfect Steam Progenitor": gtnlSteam({ tiered: false, parallels: () => 1, eu: (b) => b, duration: (b) => b, tierRecipes: () => 14 }),

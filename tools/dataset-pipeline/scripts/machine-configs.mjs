@@ -268,12 +268,13 @@ export function buildMachineHandlerTemplates(machineType, catalysts, singleblock
     const tooltip = (catalyst?.resource?.tooltip ?? [])
       .map((line) => cleanTooltipText(line))
       .filter(Boolean);
+    const multiblock = isMultiblockCatalyst(catalyst, tooltip);
     // Deprecated controllers are still registered in the game but slated for
-    // removal; they must not appear as choices.
-    if (tooltip.some((line) => /\bdeprecated\b/i.test(line))) {
+    // removal; they must not appear as choices. A lone deprecated multiblock is
+    // the map's only machine, so keep it instead of inventing a singleblock.
+    if (tooltip.some((line) => /\bdeprecated\b/i.test(line)) && ((catalysts?.length ?? 0) > 1 || !multiblock)) {
       continue;
     }
-    const multiblock = isMultiblockCatalyst(catalyst, tooltip);
 
     const tierSuffix = TIER_SUFFIX_PATTERN.exec(rawLabel)?.[1];
     let label = rawLabel.replace(TIER_SUFFIX_PATTERN, "").trim();
@@ -400,11 +401,14 @@ export function buildMachineHandlerTemplates(machineType, catalysts, singleblock
 }
 
 function isMultiblockCatalyst(catalyst, tooltip) {
-  if (typeof catalyst?.multiblock === "boolean") return catalyst.multiblock;
+  if (catalyst?.multiblock === true) return true;
   const sourceClass = String(catalyst?.sourceClass ?? "");
+  // The oracle's flag only checks MTEMultiBlockBase. Some controllers,
+  // including MTEBrickedBlastFurnace, implement MetaTileEntity directly.
   if (/\.multi(?:block)?s?\./i.test(sourceClass) || /multiblock/i.test(sourceClass)) {
     return true;
   }
+  if (typeof catalyst?.multiblock === "boolean") return catalyst.multiblock;
   return tooltip.some((line) => /controller block|multiblock/i.test(line));
 }
 
@@ -1079,9 +1083,11 @@ export function familyAddon(template, classOwners) {
 export function instantiateRecipeMachineHandlers(templates, recipe) {
   // Even a lone electric singleblock needs its handler: otherwise its
   // maximum tier disappears and the app invents an uncapped placeholder.
+  // A lone multiblock needs one too: the app's fallback for a handler-less
+  // recipe is a singleblock named after the recipe map, not the controller.
   if (
     !Array.isArray(templates) || templates.length === 0 ||
-    (templates.length === 1 && !templates[0].maximumTier)
+    (templates.length === 1 && templates[0].kind !== "multiblock" && !templates[0].maximumTier)
   ) {
     return undefined;
   }

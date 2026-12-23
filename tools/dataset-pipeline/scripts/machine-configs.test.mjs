@@ -30,6 +30,21 @@ describe("buildMachineHandlerTemplates", () => {
     expect(handler.label).toBe("Compact Fusion Computer MK-V");
     expect(handler.maximumTier).toBeUndefined();
   });
+  it("recognizes a direct MetaTileEntity multiblock despite the oracle's false flag", () => {
+    const [handler] = buildMachineHandlerTemplates("Bricked Blast Furnace", [{
+      ...catalyst("Bricked Blast Furnace", {
+        sourceClass: "gregtech.common.tileentities.machines.multi.MTEBrickedBlastFurnace",
+      }),
+      multiblock: false,
+    }]);
+    expect(handler.kind).toBe("multiblock");
+    const handlers = instantiateRecipeMachineHandlers([handler], {
+      minimumTier: "LV", durationTicks: 200, eut: 0,
+    });
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0].kind).toBe("multiblock");
+  });
+
   it("keeps the map's own machine first and marks it primary", () => {
     const templates = buildMachineHandlerTemplates("Distillation Tower", [
       catalyst("Dangote Distillus", {
@@ -196,6 +211,27 @@ describe("buildMachineHandlerTemplates", () => {
     ]);
 
     expect(templates.map((template) => template.label)).toEqual(["Distillation Tower"]);
+  });
+
+  it("keeps a lone deprecated multiblock as the map's only machine", () => {
+    const templates = buildMachineHandlerTemplates("COMET - Compact Cyclotron", [
+      catalyst("COMET - Compact Cyclotron", {
+        sourceClass: MULTI_CLASS,
+        tooltip: ["DEPRECATED - Controller will be removed in next major update!"],
+      }),
+    ]);
+    expect(templates).toHaveLength(1);
+    expect(templates[0].kind).toBe("multiblock");
+    expect(instantiateRecipeMachineHandlers(templates, {
+      minimumTier: "LV", durationTicks: 100, eut: 30,
+    })).toHaveLength(1);
+  });
+
+  it("still skips a lone deprecated singleblock", () => {
+    const templates = buildMachineHandlerTemplates("Macerator", [
+      catalyst("Steam Macerator", { sourceClass: SINGLE_CLASS, tooltip: ["DEPRECATED"] }),
+    ]);
+    expect(templates).toEqual([]);
   });
 
   it("reads structure-height parallel formulas with a stated slice cap", () => {
@@ -533,11 +569,24 @@ describe("instantiateRecipeMachineHandlers", () => {
     machineConfigControls: undefined,
   };
 
-  it("returns nothing when there is no machine choice", () => {
-    const templates = buildMachineHandlerTemplates("Chemical Plant", [
-      catalyst("ExxonMobil Chemical Plant", { sourceClass: GTPP_MULTI_CLASS }),
+  it("returns nothing for a lone uncapped singleblock", () => {
+    const templates = buildMachineHandlerTemplates("Macerator", [
+      catalyst("Steam Macerator", { sourceClass: SINGLE_CLASS }),
     ]);
     expect(instantiateRecipeMachineHandlers(templates, recipe)).toBeUndefined();
+  });
+
+  it("keeps a lone multiblock handler instead of falling back to a singleblock", () => {
+    const templates = buildMachineHandlerTemplates("Coking Factory Recipes", [
+      catalyst("Large Industrial Coking Factory", { sourceClass: GTPP_MULTI_CLASS }),
+    ]);
+    const handlers = instantiateRecipeMachineHandlers(templates, recipe);
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0]).toMatchObject({
+      label: "Large Industrial Coking Factory",
+      machineType: "Large Industrial Coking Factory",
+      kind: "multiblock",
+    });
   });
 
   it("computes absolute duration and EU per recipe from the template multipliers", () => {

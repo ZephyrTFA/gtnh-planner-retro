@@ -73,10 +73,12 @@ computes in float: replicate it.
   Oven (speeds up to 10x as it runs), the Primitive Distillation Tower (`keepsOutput`:
   six layers, later fluids voided). Left out: the Large Steam Alloy Smelter (TST has one
   of the same name, and the TST + GTNL pack merges them).
-- Maps one GTNL machine runs come without handlers, so the card would be a singleblock
-  named after the map. `GTNL_MAP_MACHINES` (`gtnl-steam.ts`) names the real machine by
-  the recipe's `metadata.recipeMapId`; the id decides because two maps share display
-  names ("Rock Breaker" with GT's, "Hydraulic Manufacturing" between two machines).
+- Older exports, maps without catalyst data, and uncapped singleblock maps can come
+  without handlers, so the card would be a singleblock named after the map.
+  `ADDON_MAP_MACHINES` (`addon-map-machines.ts`)
+  names the real machine by the recipe's `metadata.recipeMapId`; the id decides because
+  two maps share display names ("Rock Breaker" with GT's, "Hydraulic Manufacturing"
+  between two machines). New exports keep the lone multiblock handler.
 - Steam detection is by name ("Steam ...", "High Pressure ..."); a steam machine named
   otherwise sets `burnsSteam` (Updraft Kiln, Infernal Coke Oven, the reactors, the tower).
 - GTNL's Electric Industrial Blast Furnace is a heat machine whose +100 K per tier reads
