@@ -417,6 +417,22 @@ function normalizeCrafting(domain) {
       )
       .filter(Boolean);
     const inputGrid = craftingInputGrid(rawRecipe);
+    const returnedOutputs = new Map();
+    for (const entry of rawRecipe.returnedItems ?? []) {
+      const returned = resourceAmount(entry);
+      if (!returned) {
+        continue;
+      }
+      const key = `${returned.kind}:${returned.id}`;
+      const existing = returnedOutputs.get(key);
+      if (existing) {
+        existing.amount += returned.amount;
+      } else {
+        // Container items return to the player inventory, not the crafting
+        // result. Keep the recipe's actual product as its primary output.
+        returnedOutputs.set(key, { ...returned, byproduct: true });
+      }
+    }
     addRecipe({
       id: recipeId("crafting", rawRecipe.type, rawRecipe.id),
       name: `${machineType}: ${resourceLabel(output)}`,
@@ -427,7 +443,7 @@ function normalizeCrafting(domain) {
       durationTicks: 1,
       eut: 0,
       inputs: craftingInputs,
-      outputs: [output],
+      outputs: [output, ...returnedOutputs.values()],
       notes: "Exported by the GTNH calculation oracle from Minecraft/Forge crafting registries.",
       source: {
         datasetVersionId,

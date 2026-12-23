@@ -38,6 +38,23 @@ function item(id, amount, displayName) {
   return { kind: "item", id, amount, displayName };
 }
 
+it("keeps returned crafting containers as secondary outputs", () => {
+  const dataset = normalize({ domains: [{ id: "crafting", recipes: [{
+    id: "xp-bucket-recipe",
+    type: "shaped",
+    width: 1,
+    height: 1,
+    inputs: [{ ...item("openblocks:filledbucket", 1, "XP Bucket"), slotIndex: 0 }],
+    output: item("minecraft:redstone", 1, "Redstone Dust"),
+    returnedItems: [item("minecraft:bucket", 1, "Bucket"), item("minecraft:bucket", 1, "Bucket")],
+  }] }] });
+  const recipe = dataset.recipes[0];
+  expect(recipe.inputs[0].consumed).not.toBe(false);
+  expect(recipe.outputs).toHaveLength(2);
+  expect(recipe.outputs[0]).toMatchObject({ id: "minecraft:redstone", amount: 1 });
+  expect(recipe.outputs[1]).toMatchObject({ id: "minecraft:bucket", amount: 2, byproduct: true });
+});
+
 it("retains long fusion thresholds independently of legacy specialValue", () => {
   const dataset = normalize({ domains: [{ id: "gregtech", recipeMaps: [{
     id: "gt.recipe.fusionreactor", name: "Fusion Reactor",

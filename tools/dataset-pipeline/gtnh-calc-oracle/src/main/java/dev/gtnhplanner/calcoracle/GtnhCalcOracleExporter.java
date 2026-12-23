@@ -293,6 +293,7 @@ public final class GtnhCalcOracleExporter {
                 exported.put("width", readIntField(raw, "recipeWidth"));
                 exported.put("height", readIntField(raw, "recipeHeight"));
                 exported.put("inputs", craftingInputs(raw));
+                putIfPresent(exported, "returnedItems", craftingReturnedItems(raw));
                 exported.put("output", itemStack(output));
                 recipes.add(exported);
                 index++;
@@ -2976,42 +2977,51 @@ public final class GtnhCalcOracleExporter {
 
     private List<Map<String, Object>> craftingInputs(Object recipe) {
         List<Map<String, Object>> inputs = new ArrayList<Map<String, Object>>();
-        if (recipe instanceof ShapedRecipes) {
-            ShapedRecipes shaped = (ShapedRecipes) recipe;
-            for (int index = 0; index < shaped.recipeItems.length; index++) {
-                addUnknownInput(inputs, shaped.recipeItems[index], index);
-            }
-            return inputs;
-        }
-        if (recipe instanceof ShapelessRecipes) {
-            ShapelessRecipes shapeless = (ShapelessRecipes) recipe;
-            int index = 0;
-            for (Object stack : shapeless.recipeItems) {
-                addUnknownInput(inputs, stack, index++);
-            }
-            return inputs;
-        }
-        if (recipe instanceof ShapedOreRecipe) {
-            Object[] rawInputs = ((ShapedOreRecipe) recipe).getInput();
-            for (int index = 0; index < rawInputs.length; index++) {
-                addUnknownInput(inputs, rawInputs[index], index);
-            }
-            return inputs;
-        }
-        if (recipe instanceof ShapelessOreRecipe) {
-            int index = 0;
-            for (Object input : ((ShapelessOreRecipe) recipe).getInput()) {
-                addUnknownInput(inputs, input, index++);
-            }
-            return inputs;
-        }
-
-        Object recipeItems = firstObject(recipe, "getInput", "recipeItems", "input");
         int index = 0;
-        for (Object input : iterable(recipeItems)) {
+        for (Object input : craftingInputValues(recipe)) {
             addUnknownInput(inputs, input, index++);
         }
         return inputs;
+    }
+
+    private Iterable<?> craftingInputValues(Object recipe) {
+        if (recipe instanceof ShapedRecipes) {
+            return Arrays.asList(((ShapedRecipes) recipe).recipeItems);
+        }
+        if (recipe instanceof ShapelessRecipes) {
+            return ((ShapelessRecipes) recipe).recipeItems;
+        }
+        if (recipe instanceof ShapedOreRecipe) {
+            return iterable(((ShapedOreRecipe) recipe).getInput());
+        }
+        if (recipe instanceof ShapelessOreRecipe) {
+            return iterable(((ShapelessOreRecipe) recipe).getInput());
+        }
+        return iterable(firstObject(recipe, "getInput", "recipeItems", "input"));
+    }
+
+    /**
+     * Forge 1.7.10 returns container items from the item itself, not from
+     * IRecipe. Read the same input stacks the crafting grid uses so a bucket
+     * or another container comes back as an output too. Ore-dictionary choices
+     * stay unresolved until the player puts a concrete stack in the grid.
+     */
+    private List<Map<String, Object>> craftingReturnedItems(Object recipe) {
+        List<Map<String, Object>> returned = new ArrayList<Map<String, Object>>();
+        for (Object input : craftingInputValues(recipe)) {
+            if (!(input instanceof ItemStack)) {
+                continue;
+            }
+            ItemStack stack = (ItemStack) input;
+            if (stack == null || stack.getItem() == null || !stack.getItem().hasContainerItem(stack)) {
+                continue;
+            }
+            Map<String, Object> item = itemStack(stack.getItem().getContainerItem(stack));
+            if (item != null) {
+                returned.add(item);
+            }
+        }
+        return returned;
     }
 
     private void addUnknownInput(List<Map<String, Object>> inputs, Object input, int slotIndex) {
