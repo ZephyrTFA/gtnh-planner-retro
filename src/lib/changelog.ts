@@ -45,7 +45,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-23",
     headline: "Adds water generation and farm supply tracking",
     notes: [
-      "Crafting recipes now return container items, and the Railcraft water tank has 10% humidity steps and roof cover ordered from worst to best.",
+      "Crafting recipes now return container items, the Railcraft water tank has 10% humidity steps and roof cover ordered from worst to best, and Industrial Farms use optional fluid inputs with optimal rates shown when unwired.",
     ],
   },
   {
