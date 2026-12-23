@@ -112,10 +112,10 @@ const TANK_BASE_REFILL = 10;
 const TANK_REFILL_PER_SECOND = 20 / 8;
 
 const TANK_SKY = [
+  { key: "roofed", label: msg("Roofed"), modifier: 0.5 },
+  { key: "snowing", label: msg("Open, snowing"), modifier: 0.5 },
   { key: "open", label: msg("Open"), modifier: 1 },
   { key: "raining", label: msg("Open, raining"), modifier: 3 },
-  { key: "snowing", label: msg("Open, snowing"), modifier: 0.5 },
-  { key: "roofed", label: msg("Roofed"), modifier: 0.5 },
 ];
 
 function tankRefillPerCycle(humidity: number, modifier: number): number {
@@ -136,7 +136,7 @@ const railcraftWaterTank: PowerSourceDefinition = {
       label: msg("Humidity"),
       min: 0,
       max: 100,
-      step: 1,
+      step: 10,
       defaultValue: 70,
       unit: "%",
     },
@@ -149,15 +149,15 @@ const railcraftWaterTank: PowerSourceDefinition = {
     },
   ],
   compute(read): PowerModel {
-    const sky = TANK_SKY.find((entry) => entry.key === read.select("sky")) ?? TANK_SKY[0];
+    const sky =
+      TANK_SKY.find((entry) => entry.key === read.select("sky")) ??
+      TANK_SKY.find((entry) => entry.key === "open") ??
+      TANK_SKY[0];
     const perCycle = tankRefillPerCycle(humidityOf(read), sky.modifier);
     const perSecond = perCycle * TANK_REFILL_PER_SECOND;
     const warnings: string[] = [];
     if (humidityOf(read) === 0) {
       warnings.push(powerText(msg("Even a dry biome drips 1 mB every 8 ticks.")));
-    }
-    if (sky.key === "roofed") {
-      warnings.push(powerText(msg("A roof halves the refill and keeps the rain out.")));
     }
     return {
       euPerTick: 0,

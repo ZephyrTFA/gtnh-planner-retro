@@ -57,6 +57,15 @@ describe("Water Pump (MTESteamWaterPump)", () => {
 });
 
 describe("Water Tank (TileTankWater)", () => {
+  it("uses ten percent humidity steps and orders roof cover from worst to best", () => {
+    const source = getPowerSource("railcraft-water-tank");
+    expect(source?.settings.find((setting) => setting.id === "humidity")).toMatchObject({ step: 10 });
+    expect(source?.settings.find((setting) => setting.id === "sky")).toMatchObject({
+      defaultKey: "open",
+      options: [{ key: "roofed" }, { key: "snowing" }, { key: "open" }, { key: "raining" }],
+    });
+  });
+
   it("refills floor(10f * humidity) mB every 8 ticks in the open", () => {
     // 0.7f is 0.69999998..., the float product rounds back to 7, and
     // floor_float keeps 7: 7 mB per 8 ticks is 17.5 L/s.
@@ -67,7 +76,9 @@ describe("Water Tank (TileTankWater)", () => {
 
   it("triples the refill in the rain and halves it under a roof or in snow", () => {
     expect(compute("railcraft-water-tank", { humidity: "70", sky: "raining" }).outputs[0].perSecond).toBe(52.5);
-    expect(compute("railcraft-water-tank", { humidity: "70", sky: "roofed" }).outputs[0].perSecond).toBe(7.5);
+    const roofed = compute("railcraft-water-tank", { humidity: "70", sky: "roofed" });
+    expect(roofed.outputs[0].perSecond).toBe(7.5);
+    expect(roofed.warnings).toBeUndefined();
     expect(compute("railcraft-water-tank", { humidity: "70", sky: "snowing" }).outputs[0].perSecond).toBe(7.5);
   });
 
