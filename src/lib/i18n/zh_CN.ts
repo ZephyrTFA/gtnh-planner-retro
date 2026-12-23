@@ -1861,7 +1861,6 @@ const catalog: Catalog = {
   "Fast": "快",
   "Faster": "较快",
   "Fastest": "最快",
-  "Fed": "已施肥",
   "Fert": "肥料",
   "Fert Unit": "施肥单元",
   "Fertilized": "已施肥",
@@ -2191,7 +2190,6 @@ const catalog: Catalog = {
   "Roofed": "有顶",
   "Refill": "补充",
   "Even a dry biome drips 1 mB every 8 ticks.": "就算生物群系再干，每 8 刻也滴 1 mB。",
-  "A roof halves the refill and keeps the rain out.": "屋顶让补充减半，也把雨挡在外面。",
   "One bucket a second, with nothing in.": "不用进料，每秒一桶。",
   "Tank": "水箱",
   "Any size": "任意大小",
@@ -2207,8 +2205,7 @@ const catalog: Catalog = {
   "Fert In": "供肥",
   "Drinks {rate} L/s per crop at these settings.": "按这些设置，每株作物喝 {rate} L/s。",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "施肥单元只认浓缩肥料，普通肥料会让农场停摆。",
-  "Without this line the crops grow unfed: the farm loses the +10 food.": "没有这条管线，作物就是未施肥：农场少 +10 养分。",
-  "No line drawn: the crops grow unfed and the farm loses the +10 food.": "尚未接线：作物未施肥，农场少 +10 养分。",
+  "Without an input wire, this input is assumed to have an infinite supply at its optimal rate.": "未接入输入管线时，此输入按最佳速率提供无限供应。",
 };
 
 export default catalog;

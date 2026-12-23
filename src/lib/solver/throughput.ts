@@ -84,9 +84,9 @@ export function calculateThroughput(
   // books. The sections stay in the result under their own ids so the card
   // can read each of them back. Expanded first so the pool sees them.
   project = expandSharedMachines(project);
-  // CROP FLUID SUPPLY (passive-production.ts): a farm's +10 fertilizer food
-  // comes from the fluid in its hatches, so which cards have a line drawn is
-  // read off the wires here, before any card's speed or bill is worked out.
+  // CROP FLUID SUPPLY (passive-production.ts): record the legacy wire state
+  // before any card's speed or bill is worked out. Optional ports are solved
+  // as infinite supply when no wire reaches them.
   project = withCropFertilizerSupply(project);
   // POOL MODE (pool-mode.ts) replaces the boundary rules: every output
   // already has somewhere to go (its pool) and every input is fed from
@@ -200,8 +200,8 @@ export function calculateThroughput(
       if (!isRecipeInputConsumed(input)) {
         continue;
       }
-      // An OPTIONAL port with no wire drinks nothing: the farm runs unfed
-      // rather than starving, so the port gets no flow and no row.
+      // An OPTIONAL port with no wire is an infinite supply: no flow is
+      // billed, and the run is not starved.
       if (
         input.optional &&
         !inputPortIsWired(project.edges, node.id, input.kind, input.id)

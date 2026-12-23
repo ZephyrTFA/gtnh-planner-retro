@@ -91,7 +91,6 @@ export function applyRecipeInputOverrides(
       setup,
       node.machineConfigTiers,
       stats.durationTicks / 20,
-      node.cropFertilizerSupplied,
     );
   }
   return overridden;

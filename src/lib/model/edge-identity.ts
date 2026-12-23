@@ -81,9 +81,9 @@ export function dedupeEdgeWires(edges: FactoryEdge[]): FactoryEdge[] {
 
 /**
  * Whether a wire reaches a card's port for that resource. An OPTIONAL input
- * (`RecipeInput.optional`) asks this instead of trusting its own amount: the
- * machine runs without the fluid, so an unwired port drinks nothing rather
- * than starving the run.
+ * (`RecipeInput.optional`) asks this instead of trusting its own amount: an
+ * unwired port is an infinite supply, so it bills no flow and cannot starve
+ * the run.
  */
 export function inputPortIsWired(
   edges: Pick<FactoryEdge, "target" | "resourceKind" | "resourceId">[],

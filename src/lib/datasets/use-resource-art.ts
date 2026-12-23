@@ -69,13 +69,13 @@ type ArtHolder = Pick<ResourceAmount, "kind" | "id" | "iconPath" | "iconAtlas" |
 
 /**
  * The resource as this dataset draws it, when its stored art names another
- * dataset's textures or it is an item with no art at all (one the app adds to
- * a recipe, like the Chemical Plant's Catalyst Carrier); otherwise the resource itself.
+ * dataset's textures or it has no art at all (one the app adds to a recipe, or
+ * a crop supply input synthesized by the model); otherwise the resource itself.
  */
 export function useCurrentResourceArt<T extends ArtHolder>(resource: T | undefined): T | undefined {
   const version = useCurrentDatasetVersion();
   const foreign = Boolean(resource && version && isForeignDatasetArt(resource, version.id));
-  const bare = Boolean(resource && resource.kind === "item" && !resource.iconPath && !resource.iconAtlas);
+  const bare = Boolean(resource && !resource.iconPath && !resource.iconAtlas);
   const lookup = foreign || bare;
   const key = resource ? `${resource.kind}:${resource.id}` : "";
   useEffect(() => {

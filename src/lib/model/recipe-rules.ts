@@ -1,4 +1,12 @@
-import { CROP_FARM_PLACEHOLDER_RECIPE_ID, createCropFarmPlaceholderRecipe } from "./passive-production";
+import {
+  CROP_FARM_PLACEHOLDER_RECIPE_ID,
+  CROP_FERTILIZER_SUPPLY_CONTROL_ID,
+  CROP_IF_FERTILIZED_CONTROL_ID,
+  CROP_IF_FERTILIZER_UNIT_CONTROL_ID,
+  CROP_SUPPLY_NONE_KEY,
+  CROP_WATER_SUPPLY_CONTROL_ID,
+  createCropFarmPlaceholderRecipe,
+} from "./passive-production";
 import { getFusionMachine, getFusionRecipeMark, isFusionRecipe, normalizeFusionHandler } from "@/lib/machines/fusion";
 import { TGS_MACHINE_TYPE, tgsEuPerTick } from "@/lib/machines/tree-growth-simulator";
 import { GTNL_MAP_MACHINES } from "@/lib/machines/gtnl-steam";
@@ -308,7 +316,7 @@ export function getRecipeMachineConfigTierControls(
     recipe.machineType,
   );
 
-  return controls
+  return normalizeIndustrialFarmControls(controls, recipe.machineType, settings)
     .filter((control) => control.id !== "heatingCoil")
     .map((control) =>
       resolveMachineConfigTierControl(
@@ -317,6 +325,49 @@ export function getRecipeMachineConfigTierControls(
       ),
     )
     .filter((control): control is MachineConfigTierControl => Boolean(control));
+}
+
+/**
+ * Old saved recipes can carry the first crop-supply controls. Normalize them
+ * here as well as when the controls are created, so a reload cannot bring back
+ * the farm's redundant Fert dial or its water off rung.
+ */
+function normalizeIndustrialFarmControls(
+  controls: MachineConfigControl[],
+  machineType: string | undefined,
+  settings: Record<string, string | undefined> | undefined,
+): MachineConfigControl[] {
+  if (machineType !== "Industrial Farm") return controls;
+  const unitInstalled = Number(settings?.[CROP_IF_FERTILIZER_UNIT_CONTROL_ID] ?? 0) > 0;
+  return controls
+    .filter((control) => control.id !== CROP_IF_FERTILIZED_CONTROL_ID)
+    .map((control) => {
+      if (control.id === CROP_WATER_SUPPLY_CONTROL_ID) {
+        const tiers = control.tiers.filter((tier) => tier.key !== CROP_SUPPLY_NONE_KEY);
+        const minimum = tiers.find((tier) => tier.key === control.minimumKey) ?? tiers[0];
+        if (!minimum) return control;
+        return {
+          ...control,
+          minimumKey: minimum.key,
+          defaultKey: tiers.some((tier) => tier.key === control.defaultKey)
+            ? control.defaultKey
+            : minimum.key,
+          tiers,
+        };
+      }
+      if (control.id === CROP_FERTILIZER_SUPPLY_CONTROL_ID && unitInstalled) {
+        const enriched = control.tiers.find((tier) => tier.key === "enriched");
+        if (enriched) {
+          return {
+            ...control,
+            minimumKey: enriched.key,
+            defaultKey: enriched.key,
+            tiers: [enriched],
+          };
+        }
+      }
+      return control;
+    });
 }
 
 /**

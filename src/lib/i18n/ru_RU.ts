@@ -1861,7 +1861,6 @@ const catalog: Catalog = {
   "Fast": "Быстрая",
   "Faster": "Быстрее",
   "Fastest": "Самая быстрая",
-  "Fed": "Удобрено",
   "Fert": "Удобр.",
   "Fert Unit": "Блок удобрения",
   "Fertilized": "Удобрено",
@@ -2191,7 +2190,6 @@ const catalog: Catalog = {
   "Roofed": "Под крышей",
   "Refill": "Пополнение",
   "Even a dry biome drips 1 mB every 8 ticks.": "Даже в сухом биоме капает 1 мБ каждые 8 тиков.",
-  "A roof halves the refill and keeps the rain out.": "Крыша уменьшает пополнение вдвое и не пускает дождь.",
   "One bucket a second, with nothing in.": "Ведро в секунду, и ничего на входе.",
   "Tank": "Бак",
   "Any size": "Любой размер",
@@ -2207,8 +2205,7 @@ const catalog: Catalog = {
   "Fert In": "Удобрение (вход)",
   "Drinks {rate} L/s per crop at these settings.": "Пьёт {rate} л/с на каждое растение при этих настройках.",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "Блок удобрений работает на обогащённом удобрении: обычное остановит ферму.",
-  "Without this line the crops grow unfed: the farm loses the +10 food.": "Без этой линии растения растут без подкормки: ферма теряет +10 питательности.",
-  "No line drawn: the crops grow unfed and the farm loses the +10 food.": "Линия не проведена: растения растут без подкормки, ферма теряет +10 питательности.",
+  "Without an input wire, this input is assumed to have an infinite supply at its optimal rate.": "Без провода входа этот ресурс считается имеющимся в неограниченном количестве по оптимальной скорости.",
 };
 
 export default catalog;

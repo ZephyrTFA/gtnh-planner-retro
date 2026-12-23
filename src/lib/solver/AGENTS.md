@@ -87,9 +87,9 @@ The verdict and ring-diagnosis code lives in `src/components/flow/` (`node-verdi
   most one. A section held by that row reads BUSY (`findBusySharer`).
 - An unwired OPTIONAL input (`RecipeInput.optional`, `isOptionalRecipeInput`) is the one
   input the closed-plan rule does not pin: the solve bills no flow, so the machine runs
-  at the rate the missing fluid costs and the card marks the port NO LINE, not NO SUPPLY.
-  `withCropFertilizerSupply` reads the wires into `FactoryNode.cropFertilizerSupplied`
-  first, so card and books agree on whether the line is drawn.
+  at full rate with an infinite supply and the card marks the port NO LINE, not NO SUPPLY.
+  A wired optional input uses its full nameplate demand and is limited by the flow available
+  on that line. `withCropFertilizerSupply` records the legacy wire state for card compatibility.
 - Cell <-> fluid wires expand through a hidden free Tank (`expandCrossFormEdges`).
 - Ring diagnoses (`death-spiral.ts`, `clog-lock.ts`) stand down for an unfinished setup
   (a member with no power or a bare slot, `bare-slots.ts`). A card whose takers have all

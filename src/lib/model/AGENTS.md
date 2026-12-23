@@ -75,20 +75,18 @@ port, and a saved wire into it is honest. `crop-supply.test.ts` pins both direct
 
 ## Crops (passive-production.ts)
 
-- Water is OPT-IN (`cropWaterSupply`, `none` first): a card keeps the old
-  assumption of water that simply appears until the player picks a fluid. A bare
-  water port is a missing supply, which is what the game does (NOT_ENOUGH_WATER).
+- Industrial Farm water is always on (`cropWaterSupply`, normal Water first,
+  no `none` rung). Its port is OPTIONAL: an unwired port is an infinite supply,
+  while a wired port is limited by the flow available on that line. A Crop
+  Manager keeps water opt-in with `none` first.
 - Fertilizer is a farm DEFAULT (`cropFertilizerSupply`, plain Fertilizer) and an
-  OPTIONAL port: `getNutrientScore` grants the +10 food from the fluid in the
-  hatches (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a Fertilizer
-  Unit, module or no module. So the line is what feeds the crops, and a farm
-  whose line is not drawn runs UNFED (slower, no bill, NO LINE on the port)
-  rather than stopping. `withCropFertilizerSupply` reads the wires into
-  `FactoryNode.cropFertilizerSupplied`; the card asks the same question through
-  `cropFertilizerLineForNode`, and `Fert: Fed / None` only speaks for a farm
-  with no line configured at all (`cropsNhFertilizerLineConfigured` hides the
-  chip once there is one). A Crop Manager leaves fertilizer off:
-  `MTECropManager.applyFertilizer` eats item fertilizer when its tank is empty.
+  OPTIONAL port. `None` stays because an Industrial Farm can run without
+  fertilizer and only loses the +10 food. An unwired optional port is an
+  infinite supply and keeps the farm fed; a wired port is limited by its line.
+  A Fertilizer Unit locks the selector to enriched fertilizer. The old
+  `cropIfFertilized` rung remains only as a legacy saved-plan input, not a dial.
+  A Crop Manager leaves fertilizer off: `MTECropManager.applyFertilizer` eats
+  item fertilizer when its tank is empty.
 - Rates are per PLANTED CROP, because that is the unit a crop card scales by
   (`cropsNhHarvesterMachineCount`): a stick under a Crop Manager drinks its own decay
   (one of each fluid per 256-tick growth tick), and a farm's fixed 100-tick cycle is

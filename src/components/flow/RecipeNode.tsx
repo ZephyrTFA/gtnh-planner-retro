@@ -69,7 +69,7 @@ import {
   applyMachineOutputMultipliers,
   getMachineParallelMultiplier,
 } from "@/lib/solver/machine-effects";
-import { displayNameFor, formatCompact, formatPowerValue, formatCompactStable, formatRate, applyMachineHandlerToRecipe, GT_OVERCLOCK_TIERS, getRecipeMachineHandlers, getRecipeMachineConfigTierControls, getRecipeCoilTierControl, applyRecipeInputOverrides, getRecipePowerTier, getSelectedMachineHandler, getCropsNhStats, getVoltageTierIndex, getRecipeMaximumVoltageTier, getRecipeAvailableVoltageTiers, getRunVoltageTier, BEE_INDUSTRIAL_PRODUCTION_CONTROL_ID, BEE_INDUSTRIAL_SPEED_CONTROL_ID, CROP_GAIN_STAT_CONTROL_ID, CROP_GROWTH_STAT_CONTROL_ID, CROP_HARVESTER_INDUSTRIAL_FARM_ID, CROP_IF_ENVIRONMENT_UNIT_CONTROL_ID, CROP_IF_FERTILIZED_CONTROL_ID, CROP_IF_FERTILIZER_UNIT_CONTROL_ID, CROP_IF_GROWTH_UNIT_CONTROL_ID, CROP_IF_HARVEST_UNIT_CONTROL_ID, CROP_IF_OVERCLOCK_CONTROL_ID, CROP_MANAGER_TIER_CONTROL_ID, CROP_SEED_BED_TIER_CONTROL_ID, cropsNhCropsPerMachine, cropsNhEnvironmentFromTiers, cropsNhExpectedDrop, cropsNhFarmEut, cropsNhFertilizerLineConfigured, cropsNhGrowthRate, cropsNhGrowthSpeedMultiplier, cropsNhHarvestRoundMultiplier, cropsNhHarvestTicks, cropsNhHarvesterMachineCount, cropsNhNutrientScore, type CropsNhStats, cropsNhHarvesterEnvironment, cropsNhHarvesterFromTiers, cropsNhIsHandPicked, cropsNhManagerEuPerHarvest, cropsNhUnitSlotsUsed, cropsNhUpgradeSlots, isSteamMachineHandler, isBeeFrameSlotControlId, isBeeProductionConfigControl, isBeeProductionRecipe, isCropFarmRecipe, isCropProductionConfigControl, isCropProductionRecipe, isControllerSlotInput, isIndustrialApiaryMachineType, makeResourceKey, resourceMatchesInput, resourceLabel, type MachineConfigTierControl, resourceDisplayLabel } from "@/lib/model";
+import { displayNameFor, formatCompact, formatPowerValue, formatCompactStable, formatRate, applyMachineHandlerToRecipe, GT_OVERCLOCK_TIERS, getRecipeMachineHandlers, getRecipeMachineConfigTierControls, getRecipeCoilTierControl, applyRecipeInputOverrides, getRecipePowerTier, getSelectedMachineHandler, getCropsNhStats, getVoltageTierIndex, getRecipeMaximumVoltageTier, getRecipeAvailableVoltageTiers, getRunVoltageTier, BEE_INDUSTRIAL_PRODUCTION_CONTROL_ID, BEE_INDUSTRIAL_SPEED_CONTROL_ID, CROP_GAIN_STAT_CONTROL_ID, CROP_GROWTH_STAT_CONTROL_ID, CROP_HARVESTER_INDUSTRIAL_FARM_ID, CROP_IF_ENVIRONMENT_UNIT_CONTROL_ID, CROP_IF_FERTILIZER_UNIT_CONTROL_ID, CROP_IF_GROWTH_UNIT_CONTROL_ID, CROP_IF_HARVEST_UNIT_CONTROL_ID, CROP_IF_OVERCLOCK_CONTROL_ID, CROP_MANAGER_TIER_CONTROL_ID, CROP_SEED_BED_TIER_CONTROL_ID, cropsNhCropsPerMachine, cropsNhEnvironmentFromTiers, cropsNhExpectedDrop, cropsNhFarmEut, cropsNhGrowthRate, cropsNhGrowthSpeedMultiplier, cropsNhHarvestRoundMultiplier, cropsNhHarvestTicks, cropsNhHarvesterMachineCount, cropsNhNutrientScore, type CropsNhStats, cropsNhHarvesterEnvironment, cropsNhHarvesterFromTiers, cropsNhIsHandPicked, cropsNhManagerEuPerHarvest, cropsNhUnitSlotsUsed, cropsNhUpgradeSlots, isSteamMachineHandler, isBeeFrameSlotControlId, isBeeProductionConfigControl, isBeeProductionRecipe, isCropFarmRecipe, isCropProductionConfigControl, isCropProductionRecipe, isControllerSlotInput, isIndustrialApiaryMachineType, makeResourceKey, resourceMatchesInput, resourceLabel, type MachineConfigTierControl, resourceDisplayLabel } from "@/lib/model";
 import {
   getSharedMachineHandlers,
   isSharedMachineNode,
@@ -395,22 +395,7 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
     const cropProductionControls = isCropProductionRecipe(effectiveRecipe)
       ? machineConfigControls.filter((control) => isCropProductionConfigControl(control.id))
       : [];
-    // A farm with a fertilizer line has nothing left to assume: the fluid in
-    // its hatches grants the +10 food, so the old Fed/None chip would only
-    // contradict the FOOD line. It stays for a farm that takes no fluid.
-    const cropSupplyControls = cropProductionControls.filter(
-      (control) =>
-        control.id !== CROP_IF_FERTILIZED_CONTROL_ID ||
-        !cropsNhFertilizerLineConfigured(
-          cropsNhHarvesterFromTiers(
-            projectNode.machineConfigTiers,
-            projectNode.machineHandlerId,
-            getCropsNhStats(effectiveRecipe)?.minSeedBedTier,
-            getCropsNhStats(effectiveRecipe)?.subSoil !== undefined,
-          ),
-          projectNode.machineConfigTiers,
-        ),
-    );
+    const cropSupplyControls = cropProductionControls;
     const beeProductionControls = isBeeProductionRecipe(effectiveRecipe)
       ? machineConfigControls.filter((control) => isBeeProductionConfigControl(control.id))
       : [];

@@ -48,18 +48,21 @@ describe("BlockSeedBed consumption", () => {
 });
 
 describe("Industrial Farm supply", () => {
-  it("drinks fertilizer by default and water only when it is asked for", () => {
+  it("drinks water and fertilizer by default", () => {
     const setup = farmSetup({ cropSeedBedTier: "2" });
     const demand = cropsNhSupplyPerCrop(setup, {});
-    expect(demand.waterPerCrop).toBe(0);
+    expect(demand.water?.id).toBe("water");
+    expect(demand.waterPerCrop).toBeCloseTo(88 / 5 / 225, 12);
     // The +10 food the card shows comes from this line, module or no module.
     expect(demand.fertilizer?.id).toBe("cropsnh.fertilizer");
     expect(demand.fertilizerPerCrop * 225).toBeCloseTo(88 / 5, 10);
-    // Saying none takes the port away again, which is what a plan that wants
-    // the old free-fluid assumption does.
+    // Fertilizer keeps its off setting; water does not.
     expect(
       cropsNhSupplyPerCrop(setup, { cropFertilizerSupply: "none" }).fertilizerPerCrop,
     ).toBe(0);
+    expect(
+      cropsNhSupplyPerCrop(setup, { cropWaterSupply: "none" }).water?.id,
+    ).toBe("water");
   });
 
   it("drinks its seed bed's whole cycle share spread over the crops it holds", () => {
@@ -100,11 +103,11 @@ describe("Industrial Farm supply", () => {
   it("forces enriched fertilizer at potency 1 once a Fertilizer Unit is built", () => {
     const unit = farmSetup({ cropSeedBedTier: "2", cropIfFertilizerUnits: "1" });
     const demand = cropsNhSupplyPerCrop(unit, { cropFertilizerSupply: "fertilizer" });
-    // The unit's registry knows enriched alone, so the farm drinks the full
-    // cycle amount of it and refuses what the card was plumbed to.
+    // The unit's registry knows enriched alone, and its selector is locked to
+    // that fluid rather than leaving a plain-fertilizer choice to fail.
     expect(demand.fertilizer?.id).toBe("cropsnh.enrichedfertilizer");
     expect(demand.fertilizerPerCrop * 225).toBeCloseTo(88 / 5, 10);
-    expect(demand.unitRefusesFertilizer).toBe(true);
+    expect(demand.unitRefusesFertilizer).toBe(false);
   });
 });
 
@@ -219,25 +222,34 @@ describe("an unwired fertilizer line", () => {
     expect(withCropFertilizerSupply(project(false)).nodes[0]!.cropFertilizerSupplied).toBe(false);
   });
 
-  it("costs the +10 food, not the run", () => {
+  it("treats an unwired optional line as infinite supply", () => {
     const tiers = { cropSeedBedTier: "2" };
-    const setup = (supplied?: boolean) =>
-      cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_INDUSTRIAL_FARM_ID, undefined, undefined, supplied);
-    const fed = cropsNhHarvesterEnvironment(setup(true), cropsNhEnvironmentFromTiers(tiers));
-    const unfed = cropsNhHarvesterEnvironment(setup(false), cropsNhEnvironmentFromTiers(tiers));
-    expect(fed.fertilizer).toBe(200);
-    expect(unfed.fertilizer).toBe(0);
+    const setup = cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_INDUSTRIAL_FARM_ID);
+    const env = cropsNhHarvesterEnvironment(setup, cropsNhEnvironmentFromTiers(tiers));
+    expect(env.fertilizer).toBe(200);
+    expect(cropsNhHarvestTicks(getCropsNhStats(argentia())!, env)).toBeGreaterThan(0);
+  });
+
+  it("can run without fertilizer when the off setting is selected", () => {
+    const tiers = { cropSeedBedTier: "2", cropIfFertilized: "no" };
+    const setup = cropsNhHarvesterFromTiers(tiers, CROP_HARVESTER_INDUSTRIAL_FARM_ID);
+    const env = cropsNhHarvesterEnvironment(setup, cropsNhEnvironmentFromTiers(tiers));
+    expect(env.fertilizer).toBe(0);
     // The crop still grows: the unfed score is the fed one minus the fertilizer
     // term, so the farm is slower rather than stopped.
     const stats = getCropsNhStats(argentia())!;
+    const fed = cropsNhHarvesterEnvironment(
+      cropsNhHarvesterFromTiers({ cropSeedBedTier: "2" }, CROP_HARVESTER_INDUSTRIAL_FARM_ID),
+      cropsNhEnvironmentFromTiers(tiers),
+    );
     const fedTicks = cropsNhHarvestTicks(stats, fed);
-    const unfedTicks = cropsNhHarvestTicks(stats, unfed);
+    const unfedTicks = cropsNhHarvestTicks(stats, env);
     expect(fedTicks).toBeGreaterThan(0);
     expect(unfedTicks).toBeGreaterThan(fedTicks);
     expect(Number.isFinite(unfedTicks)).toBe(true);
   });
 
-  it("keeps the port and drops the bill", () => {
+  it("keeps the port and its nameplate rate when the line is unwired", () => {
     const node = {
       recipeInputOverrides: undefined,
       machineHandlerId: CROP_HARVESTER_INDUSTRIAL_FARM_ID,
@@ -247,13 +259,15 @@ describe("an unwired fertilizer line", () => {
     const recipe = applyRecipeInputOverrides(argentia(), node);
     const fertilizer = recipe.inputs.find((input) => input.id === "cropsnh.fertilizer");
     expect(fertilizer).toBeDefined();
-    expect(fertilizer?.amount).toBe(0);
+    expect(fertilizer?.amount).toBeGreaterThan(0);
     expect(fertilizer?.optional).toBe(true);
-    // Wired, the same card drinks.
+    expect(fertilizer?.tooltip?.at(-1)).toContain("infinite supply");
+    // Wiring the line uses the same nameplate demand; the solver limits it to
+    // the amount available on that line.
     const fed = applyRecipeInputOverrides(argentia(), { ...node, cropFertilizerSupplied: true });
     expect(
       fed.inputs.find((input) => input.id === "cropsnh.fertilizer")?.amount,
-    ).toBeGreaterThan(0);
+    ).toBe(fertilizer?.amount);
   });
 });
 
@@ -294,6 +308,20 @@ describe("the crop card's input port", () => {
     expect(recipe.inputs).toHaveLength(1);
   });
 
+  it("makes both Industrial Farm fluids optional with the infinite-supply note", () => {
+    const recipe = applyRecipeInputOverrides(argentia(), {
+      recipeInputOverrides: undefined,
+      machineHandlerId: CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+      machineConfigTiers: { cropSeedBedTier: "2" },
+    });
+    const water = fluidInput(recipe, "water");
+    const fertilizer = recipe.inputs.find((input) => input.id === "cropsnh.fertilizer");
+    expect(water?.optional).toBe(true);
+    expect(fertilizer?.optional).toBe(true);
+    expect(water?.tooltip?.at(-1)).toContain("infinite supply");
+    expect(fertilizer?.tooltip?.at(-1)).toContain("infinite supply");
+  });
+
   it("bills the drink over the card's own cycle, so the rate reads per second", () => {
     const node = {
       recipeInputOverrides: undefined,
@@ -323,7 +351,7 @@ describe("the crop card's input port", () => {
     expect(twice.inputs.filter((input) => input.kind === "fluid")).toHaveLength(1);
   });
 
-  it("keeps a saved wire into the port, and drops one when both supplies are off", () => {
+  it("keeps a saved water wire when the farm has no water off setting", () => {
     const project = (waterSupply: string, fertilizerSupply: string) =>
       normalizeLoadedProject({
         schemaVersion: 1,
@@ -375,8 +403,8 @@ describe("the crop card's input port", () => {
 
     // The port the player opted into is real, so its wire survives the load.
     expect(project("water", "fertilizer").edges).toHaveLength(1);
-    // With both supplies off the card has no fluid slot at all, and the
-    // cross-form drop takes the wire with it.
-    expect(project("none", "none").edges).toHaveLength(0);
+    // Water has no off setting on the farm: a legacy `none` falls back to
+    // normal water, while fertilizer can still be switched off.
+    expect(project("none", "none").edges).toHaveLength(1);
   });
 });

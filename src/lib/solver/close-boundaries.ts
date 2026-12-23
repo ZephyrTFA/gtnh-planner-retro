@@ -1,4 +1,5 @@
 import { isRecipeInputConsumed, makeResourceKey } from "../model/resources";
+import { inputPortIsWired } from "../model/edge-identity";
 import { applyRecipeInputOverrides } from "../model/recipe-input-overrides";
 import { applyMachineHandlerToRecipe } from "../model/recipe-rules";
 import type { FactoryProject, FactoryStorage, ResourceKey } from "../model/types";
@@ -144,6 +145,11 @@ export function closeBoundaries(
     // Non-consumed inputs are not ingredients and never need a feeder.
     for (const input of nodeRecipe.inputs) {
       if (!isRecipeInputConsumed(input) || (input.amount ?? 0) <= 0) {
+        continue;
+      }
+      // An optional port with no wire is an infinite supply, not a boundary
+      // ingredient that needs a source drawer.
+      if (input.optional && !inputPortIsWired(project.edges, node.id, input.kind, input.id)) {
         continue;
       }
       const key = makeResourceKey(input.kind, input.id);

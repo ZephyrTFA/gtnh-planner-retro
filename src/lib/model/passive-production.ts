@@ -544,8 +544,8 @@ export function cropsNhHarvesterFromTiers(
   minSeedBedTier?: number,
   /** Whether the crop carries a subsoil rule (`CropsNhStats.subSoil`). */
   subSoil?: boolean,
-  /** Whether a fertilizer line reaches the card (`FactoryNode.cropFertilizerSupplied`). */
-  fertilizerSupplied?: boolean,
+  /** Legacy wire state. An unwired optional port is an infinite supply. */
+  _fertilizerSupplied?: boolean,
 ): CropHarvesterSetup {
   const id: CropHarvesterId =
     handlerId === CROP_HARVESTER_INDUSTRIAL_FARM_ID
@@ -597,11 +597,9 @@ export function cropsNhHarvesterFromTiers(
     overclocks > 0 ? 0 : take(clampInt(read(CROP_IF_GROWTH_UNIT_CONTROL_ID, 0), 0, slots));
   // `getNutrientScore` grants the +10 fertilizer food from the fluid in the
   // hatches (`hasFertilizer = fertilizerPotencyMissing <= 0`) or from a
-  // Fertilizer Unit's own supply. So a farm with a fertilizer line is fed
-  // while the line reaches it, and an unwired port costs the food rather than
-  // the run (`fertilizerSupplied`; absent means not worked out, which keeps
-  // the fed assumption every plan before the port made). With no line at all
-  // the stored rung is the assumption.
+  // Fertilizer Unit's own supply. An optional port with no wire is an infinite
+  // supply, so it still feeds the farm. With no line at all the stored rung is
+  // the assumption: Industrial Farms can run without fertilizer.
   const line = supplyFluid(
     tiers,
     CROP_FERTILIZER_SUPPLY_CONTROL_ID,
@@ -610,7 +608,7 @@ export function cropsNhHarvesterFromTiers(
   );
   const fertilized =
     fertilizerUnits > 0 ||
-    (line !== undefined && fertilizerSupplied !== false) ||
+    line !== undefined ||
     (line === undefined && tiers?.[CROP_IF_FERTILIZED_CONTROL_ID] !== "no");
   return {
     id,
@@ -845,8 +843,12 @@ function supplyFluid(
   controlId: string,
   fluids: CropSupplyFluid[],
   defaultKey: string,
+  allowNone = true,
 ): CropSupplyFluid | undefined {
   const key = tiers?.[controlId] ?? defaultKey;
+  if (key === CROP_SUPPLY_NONE_KEY && !allowNone) {
+    return fluids.find((fluid) => fluid.key === defaultKey);
+  }
   return key === CROP_SUPPLY_NONE_KEY
     ? undefined
     : fluids.find((fluid) => fluid.key === key);
@@ -869,7 +871,8 @@ export function cropsNhSupplyPerCrop(
     tiers,
     CROP_WATER_SUPPLY_CONTROL_ID,
     CROP_HYDRATION_FLUIDS,
-    CROP_SUPPLY_NONE_KEY,
+    farm ? "water" : CROP_SUPPLY_NONE_KEY,
+    !farm,
   );
   const unit = farm && setup.fertilizerUnits > 0;
   const chosen = supplyFluid(
@@ -893,9 +896,9 @@ export function cropsNhSupplyPerCrop(
       fertilizerPerCrop: fertilizer ? perSecond / fertilizer.potency : 0,
       water,
       fertilizer,
-      // Only a choice the player actually made can be wrong for the unit; a
-      // build that never touched the knob follows the unit onto enriched.
-      unitRefusesFertilizer: unit && tiers?.[CROP_FERTILIZER_SUPPLY_CONTROL_ID] === "fertilizer",
+      // The unit locks the selector to enriched, so there is no incompatible
+      // choice left for the card to warn about.
+      unitRefusesFertilizer: false,
     };
   }
   const perSecond = STICK_FLUID_PER_SECOND;
@@ -917,6 +920,9 @@ export function cropsNhFertilizerLineConfigured(
   setup: CropHarvesterSetup,
   tiers: Record<string, string | undefined> | undefined,
 ): boolean {
+  if (setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID && setup.fertilizerUnits > 0) {
+    return true;
+  }
   return (
     supplyFluid(
       tiers,
@@ -941,9 +947,8 @@ export function cropsNhFertilizerFluidId(
 
 /**
  * Whether a fertilizer line reaches this crop card, or `undefined` when the
- * card is not a crop card or takes no fertilizer fluid at all. The solve and
- * the card ask the same question through here, so a card never shows a fed
- * rate the books solved as an unfed one.
+ * card is not a crop card or takes no fertilizer fluid at all. This legacy
+ * wire state is metadata: an unwired optional port is an infinite supply.
  */
 export function cropFertilizerLineForNode(
   node: Pick<FactoryNode, "id" | "recipeId" | "machineConfigTiers" | "machineHandlerId">,
@@ -968,9 +973,9 @@ export function cropFertilizerLineForNode(
 }
 
 /**
- * Solve-time pass: does a fertilizer line reach each crop card? The farm's
- * +10 food comes from the fluid in its hatches, so the answer decides fed or
- * unfed, and an unwired OPTIONAL port costs the food instead of the run.
+ * Solve-time pass: record whether a fertilizer line reaches each crop card.
+ * The supply model treats an unwired OPTIONAL port as infinite supply, so this
+ * is metadata rather than a fed or unfed switch.
  */
 export function withCropFertilizerSupply(project: FactoryProject): FactoryProject {
   const recipesById = new Map(project.recipes.map((recipe) => [recipe.id, recipe]));
@@ -992,9 +997,9 @@ export function withCropFertilizerSupply(project: FactoryProject): FactoryProjec
 
 /**
  * The supply inputs a crop card bills when the player opts in: the drink for
- * one craft (`craftSeconds` long) of every crop the card plants. With both
- * selects left on `none` the recipe comes back untouched, which is the
- * behaviour every plan saved before these knobs has.
+ * one craft (`craftSeconds` long) of every crop the card plants. An optional
+ * port with no wire is an infinite supply, so its nameplate rate stays visible
+ * while the solve leaves the flow unconstrained.
  */
 const supplied = new WeakSet<Recipe>();
 
@@ -1003,7 +1008,6 @@ export function applyCropSupplyInputs(
   setup: CropHarvesterSetup,
   tiers: Record<string, string | undefined> | undefined,
   craftSeconds: number,
-  fertilizerSupplied?: boolean,
 ): Recipe {
   if (supplied.has(recipe) || !(craftSeconds > 0)) {
     return recipe;
@@ -1019,10 +1023,6 @@ export function applyCropSupplyInputs(
     if (!fluid || !(perCrop > 0)) {
       return;
     }
-    // An unwired OPTIONAL port keeps its slot on the card and drinks nothing:
-    // the solve bills no flow, so nothing pins the farm, and the missing +10
-    // food is what it costs (`cropFertilizerSupplied`).
-    const drawn = !optional || fertilizerSupplied !== false;
     const portTooltip = [
       t("Drinks {rate} L/s per crop at these settings.", { rate: formatSupplyRate(perCrop) }),
     ];
@@ -1031,21 +1031,24 @@ export function applyCropSupplyInputs(
     }
     if (optional) {
       portTooltip.push(
-        drawn
-          ? t("Without this line the crops grow unfed: the farm loses the +10 food.")
-          : t("No line drawn: the crops grow unfed and the farm loses the +10 food."),
+        t("Without an input wire, this input is assumed to have an infinite supply at its optimal rate."),
       );
     }
     inputs.push({
       kind: "fluid",
       id: fluid.id,
-      amount: drawn ? perCrop * craftSeconds : 0,
+      amount: perCrop * craftSeconds,
       displayName: fluid.name,
       tooltip: portTooltip,
       ...(optional ? { optional: true } : {}),
     });
   };
-  pushSupply(demand.water, demand.waterPerCrop, undefined, false);
+  pushSupply(
+    demand.water,
+    demand.waterPerCrop,
+    undefined,
+    setup.id === CROP_HARVESTER_INDUSTRIAL_FARM_ID,
+  );
   pushSupply(
     demand.fertilizer,
     demand.fertilizerPerCrop,
@@ -1509,15 +1512,6 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
               ? "No Growth Acceleration Units"
               : `${count} Growth Acceleration Unit${count > 1 ? "s" : ""} (+${count * 100}% speed)`,
         }),
-        selectControl({
-          id: CROP_IF_FERTILIZED_CONTROL_ID,
-          label: msg("Fert"),
-          defaultKey: "yes",
-          tiers: [
-            option("no", msg("None"), CROP_IF_FERTILIZED_CONTROL_ID, "Fertilizer"),
-            option("yes", msg("Fed"), CROP_IF_FERTILIZED_CONTROL_ID, "Fertilizer"),
-          ],
-        }),
         countControl({
           id: CROP_IF_FERTILIZER_UNIT_CONTROL_ID,
           label: msg("Fert Unit"),
@@ -1567,31 +1561,31 @@ function cropHarvesterHandlers(stats?: CropsNhStats): MachineHandler[] {
 }
 
 /**
- * The two fluid-supply selects. Water starts on `none` so a plan keeps the old
- * assumption of water that simply appears; the farm's fertilizer starts ON,
- * because `MTEIndustrialFarm.getNutrientScore` grants the +10 food from the
- * FLUID (`hasFertilizer = fertilizerPotencyMissing <= 0`), module or no module,
- * so the fed rate every farm card already shows has a drink behind it. A Crop
- * Manager leaves it off: its four slots eat item fertilizer when nothing is
- * piped (`MTECropManager.applyFertilizer` prefers liquid only when its tank has any).
+ * The two fluid-supply selects. An Industrial Farm always has water: its
+ * optional port is an infinite supply until a line is drawn. Fertilizer keeps
+ * `None`, because the farm can run without it and only loses the +10 food.
+ * A Crop Manager leaves both fluids off until the player asks for a line.
  */
 function cropSupplyControls(mode: "farm" | "world"): MachineConfigControl[] {
   const supplyOption = (controlId: string, fluid: CropSupplyFluid) =>
     fluidOption(fluid.key, fluid.name, controlId, fluid.id, fluid.name);
+  const farm = mode === "farm";
   return [
     selectControl({
       id: CROP_WATER_SUPPLY_CONTROL_ID,
       label: msg("Water In"),
-      defaultKey: CROP_SUPPLY_NONE_KEY,
+      defaultKey: farm ? "water" : CROP_SUPPLY_NONE_KEY,
       tiers: [
-        option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_WATER_SUPPLY_CONTROL_ID, "Water"),
+        ...(!farm
+          ? [option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_WATER_SUPPLY_CONTROL_ID, "Water")]
+          : []),
         ...CROP_HYDRATION_FLUIDS.map((fluid) => supplyOption(CROP_WATER_SUPPLY_CONTROL_ID, fluid)),
       ],
     }),
     selectControl({
       id: CROP_FERTILIZER_SUPPLY_CONTROL_ID,
       label: msg("Fert In"),
-      defaultKey: mode === "farm" ? "fertilizer" : CROP_SUPPLY_NONE_KEY,
+      defaultKey: farm ? "fertilizer" : CROP_SUPPLY_NONE_KEY,
       tiers: [
         option(CROP_SUPPLY_NONE_KEY, msg("None"), CROP_FERTILIZER_SUPPLY_CONTROL_ID, "Fertilizer"),
         ...CROP_FERTILIZER_FLUIDS.map((fluid) => supplyOption(CROP_FERTILIZER_SUPPLY_CONTROL_ID, fluid)),

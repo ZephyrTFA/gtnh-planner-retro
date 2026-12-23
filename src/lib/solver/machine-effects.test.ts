@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FactoryNode, Recipe } from "@/lib/model/types";
-import { applyMachineHandlerToRecipe } from "@/lib/model/recipe-rules";
+import { applyMachineHandlerToRecipe, getRecipeMachineConfigTierControls } from "@/lib/model/recipe-rules";
 import {
   cropsNhCropsPerMachine,
   cropsNhEnvironmentFromTiers,
@@ -494,6 +494,7 @@ describe("CropsNH harvesters", () => {
       expect(controlIds("crop-manager")).toContain(id);
     }
     expect(controlIds("crop-industrial-farm")).toContain("cropSeedBedTier");
+    expect(controlIds("crop-industrial-farm")).not.toContain("cropIfFertilized");
     expect(controlIds("crop-manager")).toContain("cropManagerTier");
     // A seed bed always exists, so it never offers a "none" rung.
     const seedBed = applyMachineHandlerToRecipe(recipe, {
@@ -503,6 +504,20 @@ describe("CropsNH harvesters", () => {
     // A card says how many sticks it has and who picks them. How the field is
     // stacked is the machine's business, never a question put to the player.
     expect(controlIds("crop-manager")).not.toContain("cropManagerLayers");
+  });
+
+  it("offers water without off and locks fertilizer to enriched with the unit", () => {
+    const recipe = applyMachineHandlerToRecipe(oilBerry(), {
+      machineHandlerId: "crop-industrial-farm",
+    });
+    const controls = getRecipeMachineConfigTierControls(recipe, {
+      machineConfigTiers: { cropIfFertilizerUnits: "1" },
+    });
+    const water = controls.find((control) => control.id === "cropWaterSupply")!;
+    const fertilizer = controls.find((control) => control.id === "cropFertilizerSupply")!;
+    expect(water.tiers.map((tier) => tier.key)).toEqual(["water", "distilled"]);
+    expect(fertilizer.tiers.map((tier) => tier.key)).toEqual(["enriched"]);
+    expect(fertilizer.current.key).toBe("enriched");
   });
 
   it("stacks three layers of sticks in a Crop Manager's five-block reach", () => {
