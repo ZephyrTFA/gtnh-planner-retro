@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.8.0",
+    date: "2026-12-23",
+    headline: "Adds water generation and farm supply tracking",
+    notes: [
+      "Crafting recipes now return container items, and the Railcraft water tank has 10% humidity steps and roof cover ordered from worst to best.",
+    ],
+  },
+  {
     version: "1.7.7",
     date: "2026-12-13",
     headline: "Adds the Railcraft boilers",
