@@ -13,6 +13,7 @@ import { snapPositionToGrid, snapSizeUpToGrid } from "@/lib/board-grid";
 import { sectionNodeView, splitSectionHandleId } from "./shared-machine";
 import { repairWiredInputOverrides } from "./edge-input-overrides";
 import { resourceMatchesInput } from "./resources";
+import { repairCardAttachments } from "./card-attachments";
 
 /**
  * Everything a project must go through on its way in, whether it arrives from
@@ -23,6 +24,7 @@ export function normalizeLoadedProject(project: FactoryProject): FactoryProject 
   project = normalizeProductionGroups(project);
   project = repairWiredInputOverrides(project);
   project = dropSelfLoopInputOverrides(project);
+  project = repairCardAttachments(project);
   return normalizeProjectHatchInputs(
     snapProjectToGrid(
       repairPocketReferences(
@@ -477,6 +479,14 @@ function snapProjectToGrid(project: FactoryProject): FactoryProject {
     ...project,
     nodes: project.nodes.map((node) => ({
       ...node,
+      ...(node.size
+        ? {
+            size: {
+              width: snapSizeUpToGrid(node.size.width),
+              height: snapSizeUpToGrid(node.size.height),
+            },
+          }
+        : undefined),
       position: snapPositionToGrid(node.position),
     })),
     edges: project.edges.map((edge) =>
@@ -486,6 +496,14 @@ function snapProjectToGrid(project: FactoryProject): FactoryProject {
     ),
     storages: project.storages?.map((storage) => ({
       ...storage,
+      ...(storage.size
+        ? {
+            size: {
+              width: snapSizeUpToGrid(storage.size.width),
+              height: snapSizeUpToGrid(storage.size.height),
+            },
+          }
+        : undefined),
       position: snapPositionToGrid(storage.position),
     })),
     annotations: project.annotations?.map((annotation) => ({

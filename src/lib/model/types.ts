@@ -418,6 +418,17 @@ export interface FactoryNode {
   enabled: boolean;
   /** The board (pocket) this card lives in; absent = the root board. */
   pocketId?: string;
+  /**
+   * Another card this card is attached to. The position is relative to that
+   * card, and React Flow moves the attached card with its parent. Absent =
+   * an independent card.
+   */
+  parentId?: string;
+  /** Optional player-resized footprint; absent = the card's natural size. */
+  size?: {
+    width: number;
+    height: number;
+  };
   position: {
     x: number;
     y: number;
@@ -488,6 +499,13 @@ export interface FactoryStorage {
   capacity?: number;
   /** The board (pocket) this drawer lives in; absent = the root board. */
   pocketId?: string;
+  /** Another card this drawer is attached to; absent = independent. */
+  parentId?: string;
+  /** Optional player-resized footprint; absent = the drawer's default size. */
+  size?: {
+    width: number;
+    height: number;
+  };
   position: {
     x: number;
     y: number;

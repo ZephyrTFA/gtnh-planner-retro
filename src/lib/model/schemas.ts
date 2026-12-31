@@ -417,6 +417,13 @@ export const factoryNodeSchema = z.object({
   targetOutput: targetRateSchema.optional(),
   enabled: z.boolean(),
   pocketId: z.string().min(1).optional(),
+  parentId: z.string().min(1).optional(),
+  size: z
+    .object({
+      width: z.number().positive(),
+      height: z.number().positive(),
+    })
+    .optional(),
   position: z.object({
     x: z.number(),
     y: z.number(),
@@ -446,6 +453,13 @@ export const factoryStorageSchema = z.object({
   targetMode: z.enum(["at-least", "at-most", "exact", "ignore"]).optional(),
   poolTargetMode: z.enum(["at-least", "exact", "ignore"]).optional(),
   pocketId: z.string().min(1).optional(),
+  parentId: z.string().min(1).optional(),
+  size: z
+    .object({
+      width: z.number().positive(),
+      height: z.number().positive(),
+    })
+    .optional(),
   position: z.object({
     x: z.number(),
     y: z.number(),

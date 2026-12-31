@@ -101,10 +101,16 @@ The performance contract is explicit, and it is a requirement, not an aspiration
 only on flow-space geometry, never on zoom, pan or the DOM; geometry is published by fingerprint
 (`publishBoardGeometry`), not measured ad hoc; object identity is the cache currency; no
 `querySelectorAll` or `getBoundingClientRect` per edge, node or frame; a hover re-renders one
-wrapper. `BOARD_GRID = 20`, cards 19 cells wide, port rows 40px. The wire router
+wrapper. `BOARD_GRID = 20`, cards default to 19 cells wide, port rows 40px. The wire router
 (`flow/grid-edge-router.ts`) is one deterministic 8-direction A* solve over every edge at once:
 plan docks per card, thickest then longest first, keep the board with the fewest points, then rip
 up and reroute crossings with escalating costs. Every tuning dial is in `flow/router-tuning.ts`.
+
+Cards keep an optional `size` and attachment `parentId` in the plan. The selected card's resize
+handles write one grid-snapped size on release; the card menu's Reset card size restores its natural
+or default footprint. Dropping a card onto another card, or choosing Attach to card in the board
+menu, makes it a React Flow child so the pair moves together. Wires between attached cards stay in
+the solver but are hidden on the canvas.
 
 The app shell is CSS-`zoom`ed by the interface scale setting, but the board unzooms itself and
 carries the factor through its camera, because React Flow would otherwise measure cards and

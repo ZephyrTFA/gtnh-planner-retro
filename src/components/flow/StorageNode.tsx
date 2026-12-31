@@ -41,7 +41,8 @@ import { openRatioEditor } from "./ratio-editor";
 import { RatioSetupOutput } from "./RatioWireLabel";
 import { ratioExportShare } from "@/lib/model/storage-ratios";
 import { getCategoryPresentation } from "@/lib/model/category-presentation";
-import { STORAGE_NODE_WIDTH, STORAGE_NODE_HEIGHT } from "@/lib/board-grid";
+import { BOARD_GRID, STORAGE_NODE_WIDTH, STORAGE_NODE_HEIGHT } from "@/lib/board-grid";
+import { CardResizer } from "./CardResizer";
 
 
 export interface StorageNodeData extends Record<string, unknown> {
@@ -200,6 +201,9 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   useItemNamesVersion();
   const t = useT();
   const { storage, result } = data;
+  const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  const nodeWidth = resizeDraft?.width || storage.size?.width || STORAGE_NODE_WIDTH;
+  const nodeHeight = resizeDraft?.height || storage.size?.height || STORAGE_NODE_HEIGHT;
   const category = useFactoryStore((state) =>
     getCategoryPresentation(state.project.recipes, storage.kind, storage.resourceId),
   );
@@ -298,6 +302,8 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   // edge from the screen until the next reload.
   useRenderedHandles(storage.id, [inputHandleId, outputHandleId]);
   const readOnly = useFactoryStore((state) => state.isReadOnly);
+  const resizeDisabled = useFactoryStore((state) => state.isReadOnly || state.checklistMode);
+  const updateStorage = useFactoryStore((state) => state.updateStorage);
   const browseResource = useFactoryStore((state) => state.browseResource);
   // POWER has no recipe book, exactly as on a machine's port row.
   const browse = (mode: PortBrowseMode) => {
@@ -317,6 +323,18 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   const chipBrowse = usePortRowBrowse({ nodeId: storage.id, port: { displayName: title, handleId: outputHandleId }, browse });
 
   return (
+    <>
+      <CardResizer
+        selected={selected}
+        disabled={resizeDisabled}
+        minWidth={BOARD_GRID * 4}
+        minHeight={BOARD_GRID * 3}
+        onResizeDraft={(params) => setResizeDraft({ width: params.width, height: params.height })}
+        onResize={(frame) => {
+          setResizeDraft(undefined);
+          updateStorage(storage.id, frame);
+        }}
+      />
     <div
       data-storage-node-id={storage.id}
       data-storage-kind={storage.kind}
@@ -356,7 +374,7 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
           // an off-grid edge would mean off-grid endpoints. A drawer is a
           // one-port machine card: a title bar to move it by, a port chip to
           // wire from. The shared geometry owns this footprint.
-          "storage-node-card relative flex h-[80px] w-[120px] flex-col",
+          "storage-node-card relative flex flex-col",
           // Search has no rim of its own, so the card itself brightens to say
           // "this one matched". The glow states must not: the filter would
           // also lift the rim, and brightening #ffd257 clips it to a flat
@@ -364,6 +382,7 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
           // PLUG_GLOW_STYLE in RecipeNode.
           isSearchHighlighted ? "brightness-125 saturate-150" : "",
         ].join(" ")}
+        style={{ width: nodeWidth, height: nodeHeight }}
       >
         {/* The highlight, wearing the silhouette: a slightly larger clone of
             the shape behind the frame, so the outline follows the cut
@@ -603,6 +622,7 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
         </MinecraftTooltip>
       </div>
     </div>
+    </>
   );
 }
 
@@ -696,7 +716,7 @@ function StorageTitleName({ title }: { title: string }) {
 
 // Position props change every drag frame; the component only reads `data` and
 // `selected`, so comparing exactly those keeps the card from re-rendering while
-// its wrapper is translated (see RecipeNode for the long version).
+// its wrapper is translated (see RecipeNode). Resize drafts are local state.
 export const StorageNode = memo(
   StorageNodeComponent,
   (previous, next) => previous.data === next.data && previous.selected === next.selected,

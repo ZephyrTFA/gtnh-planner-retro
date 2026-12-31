@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, useStoreApi, type Node, type NodeProps } from "@xyflow/react";
-import { memo, type CSSProperties } from "react";
+import { memo, useState, type CSSProperties } from "react";
 import { Copy } from "lucide-react";
 import type { FactoryNode } from "@/lib/model/types";
 import { TRASH_ANY_RESOURCE_ID } from "@/lib/model/trash";
@@ -12,6 +12,8 @@ import { makeResourceHandleId } from "./resource-handles";
 import { GT_NODE_COLORS } from "./node-colors";
 import { getPaintBrushCursor } from "./paint-cursor";
 import { NodeGlanceIcon } from "./NodeGlance";
+import { CardResizer } from "./CardResizer";
+import { BOARD_GRID, TRASH_NODE_HEIGHT, TRASH_NODE_WIDTH } from "@/lib/board-grid";
 
 export interface TrashNodeData extends Record<string, unknown> {
   projectNode: FactoryNode;
@@ -120,6 +122,9 @@ function TrashCanPixelArt({ width = 64, height = 68 }: { width?: number; height?
 function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
   const t = useT();
   const { projectNode } = data;
+  const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  const nodeWidth = resizeDraft?.width || projectNode.size?.width || TRASH_NODE_WIDTH;
+  const nodeHeight = resizeDraft?.height || projectNode.size?.height || TRASH_NODE_HEIGHT;
   const reactFlowStore = useStoreApi();
   // The invisible wire handle blankets the well, and React Flow does not
   // select a node for clicks that land on a handle — so a plain click (no
@@ -129,6 +134,8 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
   };
   const deleteNode = useFactoryStore((state) => state.deleteNode);
   const duplicateNode = useFactoryStore((state) => state.duplicateNode);
+  const updateNode = useFactoryStore((state) => state.updateNode);
+  const readOnly = useFactoryStore((state) => state.isReadOnly || state.checklistMode);
   const nodeColorPaintMode = useFactoryStore((state) => state.nodeColorPaintMode);
   const nodeColor = projectNode.colorTag ? GT_NODE_COLORS[projectNode.colorTag] : undefined;
   const paintCursor =
@@ -147,6 +154,18 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
   const tint = nodeColor?.swatch ?? "#8a93a6";
 
   return (
+    <>
+      <CardResizer
+        selected={selected}
+        disabled={readOnly}
+        minWidth={BOARD_GRID * 3}
+        minHeight={BOARD_GRID * 3}
+        onResizeDraft={(params) => setResizeDraft({ width: params.width, height: params.height })}
+        onResize={(frame) => {
+          setResizeDraft(undefined);
+          updateNode(projectNode.id, frame);
+        }}
+      />
     <div
       data-trash-node-id={projectNode.id}
       className={[
@@ -167,9 +186,11 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
         // Glance root is the CARD, so the can keeps its frame and colour and
         // only loses the buttons and the title.
         data-node-glance-root=""
-        // Four cells square, fixed — the can docks wires on its perimeter.
-        className="trash-node-card relative h-[80px] w-[80px] border-2 p-1"
+        // The can docks wires on its perimeter; resizing keeps that perimeter on the grid.
+        className="trash-node-card relative border-2 p-1"
         style={{
+          width: nodeWidth,
+          height: nodeHeight,
           borderColor: `color-mix(in srgb, ${tint} 55%, #262b34)`,
           background: `color-mix(in srgb, ${tint} 24%, #101318)`,
           boxShadow: "inset 2px 2px 0 rgba(255,255,255,0.08), inset -2px -2px 0 rgba(0,0,0,0.45)",
@@ -244,12 +265,13 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
         </MinecraftTooltip>
       </div>
     </div>
+    </>
   );
 }
 
 // Position props change every drag frame; the component only reads `data` and
-// `selected`, so comparing exactly those keeps the card from re-rendering
-// while its wrapper is translated (see RecipeNode for the long version).
+// `selected`, so comparing exactly those keeps the card from re-rendering while
+// its wrapper is translated (see RecipeNode). Resize drafts are local state.
 export const TrashNode = memo(
   TrashNodeComponent,
   (previous, next) => previous.data === next.data && previous.selected === next.selected,

@@ -4045,6 +4045,56 @@ describe("board selection editing", () => {
     expect(project.recipes.map((recipe) => recipe.id)).toEqual(["smelt"]);
     expect(project.nodes[0]?.recipeId).toBe("smelt");
   });
+
+  it("carries attached children to the parent's new board", () => {
+    useFactoryStore.getState().setCardAttachment("beta", "alpha");
+    useFactoryStore.getState().moveBoardItems([
+      { id: "alpha", position: { x: 100, y: 100 }, owner: { pocketId: "destination" } },
+    ]);
+
+    const { project } = useFactoryStore.getState();
+    expect(project.nodes.find((node) => node.id === "alpha")).toMatchObject({
+      pocketId: "destination",
+      position: { x: 100, y: 100 },
+    });
+    expect(project.nodes.find((node) => node.id === "beta")).toMatchObject({
+      pocketId: "destination",
+      parentId: "alpha",
+      position: { x: 300, y: 0 },
+    });
+  });
+
+  it("keeps attached cards in place when a board is drawn around them", () => {
+    useFactoryStore.getState().setCardAttachment("beta", "alpha");
+    const boardId = useFactoryStore.getState().createBoard({
+      position: { x: 40, y: 40 },
+      size: { width: 800, height: 600 },
+      memberIds: ["alpha", "beta"],
+    });
+
+    const { project } = useFactoryStore.getState();
+    expect(boardId).toBeDefined();
+    expect(project.nodes.find((node) => node.id === "alpha")).toMatchObject({
+      pocketId: boardId,
+      position: { x: -40, y: -40 },
+    });
+    expect(project.nodes.find((node) => node.id === "beta")).toMatchObject({
+      pocketId: boardId,
+      position: { x: 260, y: -40 },
+    });
+    expect(project.nodes.find((node) => node.id === "alpha")?.parentId).toBeUndefined();
+    expect(project.nodes.find((node) => node.id === "beta")?.parentId).toBeUndefined();
+  });
+
+  it("detaches a child when its storage parent is pruned", () => {
+    useFactoryStore.getState().setCardAttachment("beta", "tank");
+    useFactoryStore.getState().deleteBoardSelection({ edgeIds: ["a2t"] });
+
+    const { project } = useFactoryStore.getState();
+    expect(project.storages ?? []).toHaveLength(0);
+    expect(project.nodes.find((node) => node.id === "beta")?.position).toEqual({ x: 300, y: 0 });
+    expect(project.nodes.find((node) => node.id === "beta")?.parentId).toBeUndefined();
+  });
 });
 
 function createSelectionEditingProject(): FactoryProject {

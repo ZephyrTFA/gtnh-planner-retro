@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ItemPickerPopover } from "@/components/ItemPickerPopover";
-import { LibraryMenu, MenuItem, MenuRule } from "@/components/library/library-menu";
+import { LibraryMenu, MenuHeading, MenuItem, MenuRule } from "@/components/library/library-menu";
 import { queryRecipeDatasetResources } from "@/lib/datasets/browser-loader";
 import { DEFAULT_DATASET_MANIFEST_URL } from "@/lib/datasets/remote";
 import type { DatasetResourceIndexEntry } from "@/lib/datasets/types";
@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n";
 import type { ResourceAmount } from "@/lib/model/types";
 import { getUiScale } from "@/lib/ui-scale";
 import { useFactoryStore } from "@/store/factory-store";
+import { canAttachCard } from "@/lib/model/card-attachments";
 
 /**
  * THE BOARD'S ONE RIGHT-CLICK MENU. Right click the void, a card, a drawer
@@ -50,6 +51,8 @@ export function BoardContextMenu({
 }) {
   const t = useT();
   const [picking, setPicking] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const project = useFactoryStore((state) => state.project);
   const datasetManifestUrl = useFactoryStore((state) => state.datasetManifestUrl);
   const datasetManifest = useFactoryStore((state) => state.datasetManifest);
   const selectedDatasetVersionId = useFactoryStore((state) => state.selectedDatasetVersionId);
@@ -117,11 +120,52 @@ export function BoardContextMenu({
     );
   }
 
+  if (attaching && (target.kind === "node" || target.kind === "storage")) {
+    const candidates = [
+      ...project.nodes
+        .filter((node) => canAttachCard(project, target.id, node.id))
+        .map((node) => ({
+          id: node.id,
+          label:
+            project.recipes.find((recipe) => recipe.id === node.recipeId)?.name ?? node.recipeId,
+        })),
+      ...(project.storages ?? [])
+        .filter((storage) => canAttachCard(project, target.id, storage.id))
+        .map((storage) => ({
+          id: storage.id,
+          label: storage.displayName ?? storage.resourceId,
+        })),
+    ];
+    return (
+      <LibraryMenu left={target.x} top={target.y} label={t("Attach to card")} onClose={onClose}>
+        <MenuHeading>{t("Attach to card")}</MenuHeading>
+        {candidates.map((candidate) => (
+          <MenuItem
+            key={candidate.id}
+            label={candidate.label}
+            onClick={() => {
+              useFactoryStore.getState().setCardAttachment(target.id, candidate.id);
+              onClose();
+            }}
+          />
+        ))}
+        <MenuRule />
+        <MenuItem label={t("Cancel")} onClick={onClose} />
+      </LibraryMenu>
+    );
+  }
+
   const store = () => useFactoryStore.getState();
   const run = (action: () => void) => () => {
     action();
     onClose();
   };
+  const attachmentParentId =
+    target.kind === "node"
+      ? project.nodes.find((node) => node.id === target.id)?.parentId
+      : target.kind === "storage"
+        ? project.storages?.find((storage) => storage.id === target.id)?.parentId
+        : undefined;
 
   return (
     <LibraryMenu left={target.x} top={target.y} label={t("Board menu")} onClose={onClose}>
@@ -131,6 +175,17 @@ export function BoardContextMenu({
       {target.kind === "node" ? (
         <>
           <MenuItem label={t("Clone")} onClick={run(() => store().duplicateNode(target.id))} />
+          <MenuItem label={t("Attach to card")} onClick={() => setAttaching(true)} />
+          {attachmentParentId ? (
+            <MenuItem
+              label={t("Detach from card")}
+              onClick={run(() => store().setCardAttachment(target.id))}
+            />
+          ) : null}
+          <MenuItem
+            label={t("Reset card size")}
+            onClick={run(() => store().updateNode(target.id, { size: undefined }))}
+          />
           <MenuRule />
           <MenuItem label={t("Delete")} tone="danger" onClick={run(() => store().deleteNode(target.id))} />
         </>
@@ -138,6 +193,17 @@ export function BoardContextMenu({
       {target.kind === "storage" ? (
         <>
           <MenuItem label={t("Clone")} onClick={run(() => store().duplicateStorage(target.id))} />
+          <MenuItem label={t("Attach to card")} onClick={() => setAttaching(true)} />
+          {attachmentParentId ? (
+            <MenuItem
+              label={t("Detach from card")}
+              onClick={run(() => store().setCardAttachment(target.id))}
+            />
+          ) : null}
+          <MenuItem
+            label={t("Reset card size")}
+            onClick={run(() => store().updateStorage(target.id, { size: undefined }))}
+          />
           <MenuRule />
           <MenuItem label={t("Delete")} tone="danger" onClick={run(() => store().deleteStorage(target.id))} />
         </>

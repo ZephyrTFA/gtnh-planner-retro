@@ -63,6 +63,7 @@ import {
 import { HatchPowerControls, PowerReadout, PowerControlsGuide } from "./HatchPowerControls";
 import { carryMachineVoltage, takesHatchInput } from "@/lib/solver/hatch-input";
 import { CardActionsMenu } from "./CardActionsMenu";
+import { CardResizer } from "./CardResizer";
 import { getVoltageTierMaxEuT, isVoltageTierName } from "@/lib/model/tiers";
 import { describePowerWorking } from "@/lib/solver/power-working";
 import {
@@ -236,6 +237,9 @@ export type RecipeFlowNode = Node<RecipeNodeData, "recipeNode">;
 
 function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEditor }: Pick<NodeProps<RecipeFlowNode>, "data" | "selected"> & { controlsOnly?: boolean; renderEditor?: (controls: ReactNode, picture: ReactNode, settings: ReactNode, tier: ReactNode) => ReactNode }) {
   const { projectNode, recipe, result } = data;
+  const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  const nodeWidth = resizeDraft?.width || projectNode.size?.width || RECIPE_NODE_WIDTH;
+  const nodeHeight = resizeDraft?.height || projectNode.size?.height;
   const t = useT();
   const language = useLanguage((state) => state.language);
   const editorLocked = useFactoryStore((state) => state.isReadOnly || state.checklistMode);
@@ -1323,6 +1327,20 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
   // card, like inputs — so the node's box is the machine's box again and
   // wires reach the chips the same way they reach input chips.
   return (
+    <>
+      {!controlsOnly ? (
+        <CardResizer
+          selected={selected}
+          disabled={editorLocked}
+          minWidth={BOARD_GRID * 10}
+          minHeight={BOARD_GRID * 4}
+          onResizeDraft={(params) => setResizeDraft({ width: params.width, height: params.height })}
+          onResize={(frame) => {
+            setResizeDraft(undefined);
+            updateNode(projectNode.id, frame);
+          }}
+        />
+      ) : null}
     <div
       // The verdict gates WHICH rows the usage hover lights (globals.css):
       // a starved node blames its binding input, an over-asked one blames its
@@ -1345,9 +1363,10 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
       // view LOD-only with no subscription to the zoom.
       data-glance-paint={glanceSurface ? "" : undefined}
       style={{
-        // A fixed whole-cell width, so the card's right edge and every output
+        // A whole-cell width, so the card's right edge and every output
         // coupling sit on the grid.
-        width: RECIPE_NODE_WIDTH,
+        width: nodeWidth,
+        ...(nodeHeight !== undefined ? { height: nodeHeight } : undefined),
         // The colour, all of it: the ramp on the shell reaches every element
         // inside the card.
         ...((nodeRamp ??
@@ -1640,7 +1659,7 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
           }}
         >
           {!calmMode && showHatchControl ? <>
-            <CardActionsMenu onDelete={() => deleteNode(projectNode.id)} onClone={() => duplicateNode(projectNode.id)} onRefactor={() => beginRecipeRefactor(projectNode.id)} onAddRecipe={canShareMachine ? () => browseMachineRecipes(projectNode.id) : undefined} onChangeMob={isEecNode && !editorLocked ? () => setMobMenuOpen(true) : undefined} />
+            <CardActionsMenu onDelete={() => deleteNode(projectNode.id)} onClone={() => duplicateNode(projectNode.id)} onRefactor={() => beginRecipeRefactor(projectNode.id)} onAddRecipe={canShareMachine ? () => browseMachineRecipes(projectNode.id) : undefined} onChangeMob={isEecNode && !editorLocked ? () => setMobMenuOpen(true) : undefined} onResetSize={() => updateNode(projectNode.id, { size: undefined })} />
             {isMobMenuOpen ? <MobPickerMenu nodeId={projectNode.id} onClose={() => setMobMenuOpen(false)} /> : null}
           </> : !calmMode ? (
             <>
@@ -2233,13 +2252,14 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
       </div>
       </div>
     </div>
+    </>
   );
 }
 
 // React Flow passes live position and dragging state as props, so the default
 // comparison fails on every drag frame and would re-render the whole card. The
 // component reads only `data` and `selected`; comparing exactly those keeps it
-// inert while the wrapper is translated.
+// inert while the wrapper is translated. Resize drafts are local state.
 export const RecipeNode = memo(
   RecipeNodeComponent,
   (previous, next) => previous.data === next.data && previous.selected === next.selected,

@@ -403,6 +403,13 @@ import { nearestFreeSpot, type PlacementRect, type PlacementRegion } from "./boa
 import { registerBoardResize, type BoardResizeDraft } from "./board-resize";
 import { RESOURCE_DRAG_TYPE, readResourceDrag } from "@/lib/resource-drag";
 import { msg, t, td, tPlural, useLanguage, useT } from "@/lib/i18n";
+import {
+  attachedEdgeIds,
+  attachmentDescendantIds,
+  canAttachCard,
+  detachAllCardAttachments,
+  orderWithParents,
+} from "@/lib/model/card-attachments";
 
 /** How long after the last camera step the settled camera work runs. */
 const MOVE_END_SETTLE_MS = 120;
@@ -2052,6 +2059,21 @@ export function FactoryFlow() {
     // carry the household. Root items stay parentless.
     const childOf = (levelId: string | undefined) =>
       levelId !== undefined ? { parentId: levelId } : undefined;
+    const visibleCardIds = new Set([
+      ...project.nodes
+        .filter((node) => pocketView.isLevelShown(node.pocketId))
+        .map((node) => node.id),
+      ...(project.storages ?? [])
+        .filter((storage) => pocketView.isLevelShown(storage.pocketId))
+        .map((storage) => storage.id),
+    ]);
+    const cardChildOf = (card: { pocketId?: string; parentId?: string }) => {
+      const parentId =
+        card.parentId !== undefined && visibleCardIds.has(card.parentId)
+          ? card.parentId
+          : card.pocketId;
+      return childOf(parentId);
+    };
     const memberCounts = new Map<string, number>();
     const countMember = (levelId: string | undefined) => {
       if (levelId !== undefined) {
@@ -2071,7 +2093,7 @@ export function FactoryFlow() {
       countMember(pocket.parentPocketId);
     }
 
-    return [
+    const flowNodes: BoardFlowNode[] = [
       // Open boards first: React Flow insists a parent node appears before
       // every child that names it, and `openBoards` already comes
       // parents-before-children for the same reason.
@@ -2115,7 +2137,9 @@ export function FactoryFlow() {
             id: node.id,
             type: "trashNode",
             position: node.position,
-            ...childOf(node.pocketId),
+            ...cardChildOf(node),
+            width: node.size?.width ?? TRASH_NODE_WIDTH,
+            height: node.size?.height ?? TRASH_NODE_HEIGHT,
             zIndex: CARD_Z_INDEX,
             data: reuseObjectIdentity(trashNodeDataCache, node.id, {
               projectNode: node,
@@ -2126,7 +2150,9 @@ export function FactoryFlow() {
           id: node.id,
           type: "recipeNode",
           position: node.position,
-          ...childOf(node.pocketId),
+          ...cardChildOf(node),
+          width: node.size?.width ?? RECIPE_NODE_WIDTH,
+          ...(node.size ? { height: node.size.height } : undefined),
           zIndex:
             hoveredUsageNodeId === node.id
               ? 1500
@@ -2153,7 +2179,9 @@ export function FactoryFlow() {
             id: storage.id,
             type: "storageNode",
             position: storage.position,
-            ...childOf(storage.pocketId),
+            ...cardChildOf(storage),
+            width: storage.size?.width ?? STORAGE_NODE_WIDTH,
+            height: storage.size?.height ?? STORAGE_NODE_HEIGHT,
             zIndex:
               activeFlowResourceKey === makeResourceKey(storage.kind, storage.resourceId)
                 ? 1500
@@ -2213,6 +2241,7 @@ export function FactoryFlow() {
           }) satisfies PocketFlowNode,
       ),
     ];
+    return orderWithParents(flowNodes);
   }, [
     activeFlowResourceKey,
     activeNodeBottlenecks,
@@ -2335,6 +2364,17 @@ export function FactoryFlow() {
         ) {
           return currentNodes;
         }
+        const currentById = new Map(currentNodes.map((node) => [node.id, node]));
+        const isDescendantOfBoard = (node: BoardFlowNode): boolean => {
+          const seen = new Set<string>([node.id]);
+          let parentId = node.parentId;
+          while (parentId !== undefined && !seen.has(parentId)) {
+            if (parentId === draft.boardId) return true;
+            seen.add(parentId);
+            parentId = currentById.get(parentId)?.parentId;
+          }
+          return false;
+        };
         return currentNodes.map((node) => {
           if (node.id === draft.boardId) {
             return {
@@ -2344,7 +2384,7 @@ export function FactoryFlow() {
               height: draft.size.height,
             } as typeof node;
           }
-          if (node.parentId === draft.boardId && (dx !== 0 || dy !== 0)) {
+          if (isDescendantOfBoard(node) && (dx !== 0 || dy !== 0)) {
             return {
               ...node,
               position: { x: node.position.x + dx, y: node.position.y + dy },
@@ -2936,6 +2976,7 @@ export function FactoryFlow() {
     };
     const edgeBundles = getEdgeBundles(project, project.edges, result.edges, ceilingFor);
     const endpointOffsets = getEdgeEndpointOffsets(project);
+    const hiddenAttachmentEdgeIds = attachedEdgeIds(project);
     // The solver reports storage-bound edges at the producer's full-speed
     // rate on purpose - that is the mechanism that lets drawers absorb
     // surplus. For display we want what actually flows in: the producer's
@@ -3063,6 +3104,9 @@ export function FactoryFlow() {
     {
       const groups = new Map<string, { representativeId: string; ids: string[] }>();
       for (const edge of project.edges) {
+        if (hiddenAttachmentEdgeIds.has(edge.id)) {
+          continue;
+        }
         const sourceRep = pocketView.representativeOf(edge.source);
         const targetRep = pocketView.representativeOf(edge.target);
         if (!sourceRep || !targetRep || sourceRep === targetRep) {
@@ -3139,6 +3183,9 @@ export function FactoryFlow() {
       for (const branch of branches) for (const edge of branch.edges) inputRatioByEdge.set(edge.id, branch.share / branch.edges.length);
     }
     const builtEdges = project.edges.flatMap((edge, edgeIndex) => {
+      if (hiddenAttachmentEdgeIds.has(edge.id)) {
+        return [];
+      }
       // View remap only; the project edge is never touched. An endpoint inside
       // a minimized board renders against that board's card; a wire with no
       // visible representative on an end does not render at all.
@@ -5219,7 +5266,7 @@ export function FactoryFlow() {
       if (event.defaultPrevented) {
         return;
       }
-      if (node.type !== "recipeNode" && node.type !== "storageNode") {
+      if (node.type !== "recipeNode" && node.type !== "storageNode" && node.type !== "trashNode") {
         return;
       }
       event.preventDefault();
@@ -5338,7 +5385,7 @@ export function FactoryFlow() {
     // surface where the frame stood) and the arrange lays out one flat set
     // of cards. With Keep boards on, each board is sealed and only placed.
     const dumpBoards = !options.keepBoards && (state.project.pockets?.length ?? 0) > 0;
-    const project = dumpBoards ? flattenBoards(state.project) : state.project;
+    const project = detachAllCardAttachments(dumpBoards ? flattenBoards(state.project) : state.project);
     let computed: Awaited<ReturnType<typeof computeAutoArrangement>>;
     try {
       computed = await computeAutoArrangement(
@@ -5515,9 +5562,29 @@ export function FactoryFlow() {
             carried.add(descendant);
           }
         }
+        for (const descendant of attachmentDescendantIds(project, id)) {
+          carried.add(descendant);
+        }
       }
+      const attachmentParents = new Map(
+        [...project.nodes, ...(project.storages ?? [])].map((card) => [card.id, card.parentId]),
+      );
+      const attachmentChainOf = (id: string): Set<string> => {
+        const chain = new Set<string>();
+        let cursor = attachmentParents.get(id);
+        while (cursor !== undefined && !chain.has(cursor)) {
+          chain.add(cursor);
+          cursor = attachmentParents.get(cursor);
+        }
+        return chain;
+      };
       const ridesAlong = (id: string) => {
         for (const owner of chainOf(ownerOf(id))) {
+          if (carried.has(owner)) {
+            return true;
+          }
+        }
+        for (const owner of attachmentChainOf(id)) {
           if (carried.has(owner)) {
             return true;
           }
@@ -5614,7 +5681,7 @@ export function FactoryFlow() {
   }, []);
 
   const handleNodeDragStop = useCallback(
-    (_: unknown, node: Node, draggedNodes: Node[]) => {
+    (event: unknown, node: Node, draggedNodes: Node[]) => {
       // A drag moves the WHOLE selection, so the whole selection is persisted
       // (or the next store commit snaps the rest back), as one batch move and
       // one undo entry.
@@ -5666,7 +5733,22 @@ export function FactoryFlow() {
             carried.add(id);
           }
         }
+        for (const id of attachmentDescendantIds(project, entry.id)) {
+          carried.add(id);
+        }
       }
+      const attachmentParents = new Map(
+        [...project.nodes, ...(project.storages ?? [])].map((card) => [card.id, card.parentId]),
+      );
+      const attachmentChainOf = (id: string): Set<string> => {
+        const chain = new Set<string>();
+        let cursor = attachmentParents.get(id);
+        while (cursor !== undefined && !chain.has(cursor)) {
+          chain.add(cursor);
+          cursor = attachmentParents.get(cursor);
+        }
+        return chain;
+      };
       const ridesAlong = (itemId: string): boolean => {
         let owner = ownerOf(itemId);
         const seen = new Set<string>();
@@ -5676,6 +5758,9 @@ export function FactoryFlow() {
           }
           seen.add(owner);
           owner = pockets.find((entry) => entry.id === owner)?.parentPocketId;
+        }
+        for (const parent of attachmentChainOf(itemId)) {
+          if (carried.has(parent)) return true;
         }
         return false;
       };
@@ -5712,6 +5797,18 @@ export function FactoryFlow() {
       };
 
       const instance = flowInstanceRef.current;
+      const pointerEvent = event as {
+        clientX?: number;
+        clientY?: number;
+        changedTouches?: ArrayLike<{ clientX: number; clientY: number }>;
+      } | null;
+      const touch = pointerEvent?.changedTouches?.[0];
+      const clientX = pointerEvent?.clientX ?? touch?.clientX;
+      const clientY = pointerEvent?.clientY ?? touch?.clientY;
+      const pointer =
+        instance && typeof clientX === "number" && typeof clientY === "number"
+          ? instance.screenToFlowPosition({ x: clientX, y: clientY })
+          : undefined;
       // Resolved rects of the cards already placed by this same drop, so a
       // multi-card drag does not stack its own cards.
       const placedThisDrop: PlacementRect[] = [];
@@ -5729,6 +5826,61 @@ export function FactoryFlow() {
           excluded,
         );
         const origin = landing !== undefined ? frameById.get(landing) : undefined;
+
+        const projectCard = [...project.nodes, ...(project.storages ?? [])].find(
+          (card) => card.id === entry.id,
+        );
+        // A drop can move a card into the target's board before attaching it.
+        // Validate against that prospective owner, not the board it started in.
+        const attachmentProject: FactoryProject =
+          projectCard && landing !== currentOwner
+            ? {
+                ...project,
+                nodes: project.nodes.map((card) =>
+                  card.id === entry.id ? { ...card, pocketId: landing } : card,
+                ),
+                storages: project.storages?.map((card) =>
+                  card.id === entry.id ? { ...card, pocketId: landing } : card,
+                ),
+              }
+            : project;
+        const currentParentId = projectCard?.parentId;
+        const attachmentTarget = pointer
+          ? [...publishedBoardGeometryById.entries()]
+              .filter(([id, geometry]) => {
+                if (
+                  carried.has(id) ||
+                  inkIds.has(id) ||
+                  pocketIdSet.has(id) ||
+                  ownerOf(id) !== landing ||
+                  !canAttachCard(attachmentProject, entry.id, id) ||
+                  geometry.width <= 0 ||
+                  geometry.height <= 0
+                ) {
+                  return false;
+                }
+                return (
+                  pointer.x >= geometry.x &&
+                  pointer.x <= geometry.x + geometry.width &&
+                  pointer.y >= geometry.y &&
+                  pointer.y <= geometry.y + geometry.height
+                );
+              })
+              .sort(
+                (left, right) =>
+                  left[1].width * left[1].height - right[1].width * right[1].height,
+              )[0]?.[0]
+          : undefined;
+        const nextParentId =
+          attachmentTarget ??
+          (currentParentId &&
+          canAttachCard(attachmentProject, entry.id, currentParentId) &&
+          ownerOf(currentParentId) === landing
+            ? currentParentId
+            : undefined);
+        const attachmentChanged =
+          attachmentTarget !== undefined ||
+          (currentParentId !== undefined && nextParentId !== currentParentId);
 
         // The magnet, in flow space: slide off anything solid, then convert
         // back into whichever board the drop belongs to.
@@ -5749,13 +5901,26 @@ export function FactoryFlow() {
             : wanted;
         placedThisDrop.push({ x: free.x, y: free.y, width, height });
 
+        const parentInternal = nextParentId
+          ? instance?.getInternalNode(nextParentId)
+          : undefined;
+        const parentGeometry = nextParentId
+          ? publishedBoardGeometryById.get(nextParentId)
+          : undefined;
+        const parentOrigin = parentInternal?.internals.positionAbsolute ??
+          (parentGeometry ? { x: parentGeometry.x, y: parentGeometry.y } : undefined);
+        const positionOrigin = nextParentId ? parentOrigin : origin;
         const position = snapPositionToGrid({
-          x: free.x - (origin?.x ?? 0),
-          y: free.y - (origin?.y ?? 0),
+          x: free.x - (positionOrigin?.x ?? 0),
+          y: free.y - (positionOrigin?.y ?? 0),
         });
-        return landing === currentOwner
-          ? { id: entry.id, position }
-          : { id: entry.id, position, owner: { pocketId: landing } };
+        const move =
+          landing === currentOwner
+            ? { id: entry.id, position }
+            : { id: entry.id, position, owner: { pocketId: landing } };
+        return attachmentChanged
+          ? { ...move, attachment: { parentId: nextParentId } }
+          : move;
       });
 
       // A board's walls never move to swallow a drop that would not fit.
@@ -5780,13 +5945,22 @@ export function FactoryFlow() {
       }
       setNodeDragging(false);
       const droppedById = new Map(dropped.map((entry) => [entry.id, entry] as const));
+      const moveById = new Map(moves.map((move) => [move.id, move] as const));
       setFlowNodes((currentNodes) =>
-        currentNodes.map((entry) => {
-          const droppedNode = droppedById.get(entry.id);
-          return droppedNode
-            ? ({ ...entry, position: droppedNode.position } as typeof entry)
-            : entry;
-        }),
+        orderWithParents(
+          currentNodes.map((entry) => {
+            const droppedNode = droppedById.get(entry.id);
+            const move = moveById.get(entry.id);
+            const attachment = move && "attachment" in move ? move.attachment : undefined;
+            return droppedNode
+              ? ({
+                  ...entry,
+                  ...(attachment ? { parentId: attachment.parentId } : undefined),
+                  position: move && attachment ? move.position : droppedNode.position,
+                } as typeof entry)
+              : entry;
+          }),
+        ),
       );
     },
     [moveBoardItems, publishBoardGeometry],

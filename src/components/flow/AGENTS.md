@@ -37,8 +37,11 @@ The board must stay smooth with 100+ cards on weak PCs.
 
 - `BOARD_GRID = 20`. Positions, card sizes and port-row centres are whole cells; check
   with a Playwright measurement, not by eye. The grid is always on (no snap toggle).
-- Recipe card: 19 cells wide, 40px port rows, machine picture between the rails
+- Recipe card: 19 cells wide by default, 40px port rows, machine picture between the rails
   (flex-1, 96px, at least 2 rows tall). The card frame is an inset shadow, not a border.
+  `CardResizer` writes an optional grid-snapped `size` on release; clearing it restores the natural
+  footprint. `parentId` attaches one card to another, and `attachedEdgeIds` hides their wires without
+  removing them from the solve.
 - Port chips: name 9px, two-line clamp (`.flow-port-name` does ONLY the clamp; size and
   weight are utilities on the element so a late stylesheet can't burst the chip). Smaller
   type buys width; reach for it before shrinking the picture.

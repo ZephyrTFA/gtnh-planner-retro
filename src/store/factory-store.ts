@@ -117,6 +117,15 @@ import { collectPocketMembers, expandPocketSelection } from "@/lib/model/pocket-
 import { paperForBoardId, pickBoardPaper } from "@/lib/model/board-paper";
 import type { BoardCamera } from "@/lib/designs/design-camera";
 import { applyResourceArt, type ResourceArtLookup } from "@/lib/datasets/resource-art";
+import {
+  absoluteCardPosition,
+  attachmentDescendantIds,
+  cardPositionInPocket,
+  detachCardAttachments,
+  detachCardsFromDeleted,
+  relativeCardPosition,
+  setCardAttachment as setCardAttachmentInProject,
+} from "@/lib/model/card-attachments";
 
 export const LOCAL_STORAGE_KEY = "gtnh-factory-flow.project.v2";
 export const RESOURCE_HISTORY_STORAGE_KEY = "gtnh-factory-flow.resource-history.v1";
@@ -346,6 +355,8 @@ interface FactoryStore {
    */
   swapMachineRecipe: (nodeId: string, recipe: Recipe) => void;
   updateNode: (nodeId: string, patch: Partial<FactoryNode>) => void;
+  /** Attach a card to another card, or detach it when `parentId` is omitted. */
+  setCardAttachment: (itemId: string, parentId?: string) => void;
   /**
    * SHARED MACHINES (shared-machine.ts). Opens the recipe search with this
    * card's machine PINNED: only that machine's recipes can show, and the add
@@ -573,6 +584,8 @@ interface FactoryStore {
        * would make one its own ancestor keeps its old home.
        */
       owner?: { pocketId?: string };
+      /** Change this card's attachment parent as part of the same drop. */
+      attachment?: { parentId?: string };
     }>,
   ) => void;
   /**
@@ -804,8 +817,22 @@ export function captureBoardSelection(
   selectedIds: Iterable<string>,
 ): BoardClipboardPayload | undefined {
   const { itemIds, pocketIds } = expandPocketSelection(project, selectedIds);
-  const nodes = project.nodes.filter((node) => itemIds.has(node.id));
-  const storages = (project.storages ?? []).filter((storage) => itemIds.has(storage.id));
+  for (const id of [...itemIds]) {
+    for (const descendant of attachmentDescendantIds(project, id)) {
+      itemIds.add(descendant);
+    }
+  }
+  const detached = detachCardAttachments(
+    project,
+    new Set(
+      [...itemIds].filter((id) => {
+        const card = [...project.nodes, ...(project.storages ?? [])].find((entry) => entry.id === id);
+        return card?.parentId !== undefined && !itemIds.has(card.parentId);
+      }),
+    ),
+  );
+  const nodes = detached.nodes.filter((node) => itemIds.has(node.id));
+  const storages = (detached.storages ?? []).filter((storage) => itemIds.has(storage.id));
   const annotations = (project.annotations ?? []).filter((annotation) =>
     itemIds.has(annotation.id),
   );
@@ -1705,6 +1732,15 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       });
     });
   },
+  setCardAttachment: (itemId, parentId) => {
+    set((state) => {
+      if (state.isReadOnly) return state;
+      const next = setCardAttachmentInProject(state.project, itemId, parentId);
+      if (next === state.project) return state;
+      const project = touchProject(next);
+      return withProjectHistory(state, { project, lastResult: solveBooks(project) });
+    });
+  },
   browseMachineRecipes: (nodeId) => {
     set((state) => {
       const node = state.project.nodes.find((entry) => entry.id === nodeId);
@@ -2320,15 +2356,16 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
   },
   deleteNode: (nodeId) => {
     set((state) => {
-      const project = touchProject(
-        pruneOrphanStorages({
-          ...state.project,
-          nodes: state.project.nodes.filter((node) => node.id !== nodeId),
-          edges: state.project.edges.filter(
-            (edge) => edge.source !== nodeId && edge.target !== nodeId,
-          ),
-        }),
-      );
+      const deletedIds = new Set([nodeId]);
+      const detached = detachCardsFromDeleted(state.project, deletedIds);
+      const withoutNode = {
+        ...detached,
+        nodes: detached.nodes.filter((node) => node.id !== nodeId),
+        edges: detached.edges.filter(
+          (edge) => edge.source !== nodeId && edge.target !== nodeId,
+        ),
+      };
+      const project = touchProject(pruneOrphanStorages(withoutNode));
       return withProjectHistory(state, {
         project,
         pendingResourceConnection:
@@ -2854,7 +2891,8 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
   },
   deleteStorage: (storageId) => {
     set((state) => {
-      const project = touchProject(removeStorageAndHeal(state.project, storageId));
+      const detached = detachCardsFromDeleted(state.project, new Set([storageId]));
+      const project = touchProject(removeStorageAndHeal(detached, storageId));
 
       return withProjectHistory(state, {
         project,
@@ -2874,10 +2912,13 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       }
       const clone = structuredClone(node);
       clone.id = createId("node");
+      clone.parentId = undefined;
+      const absolute = absoluteCardPosition(state.project, node);
+      const independent = relativeCardPosition(state.project, node, absolute, undefined);
       // Two cells down and across: far enough to see, still on the grid.
       clone.position = snapPositionToGrid({
-        x: node.position.x + CLONE_OFFSET,
-        y: node.position.y + CLONE_OFFSET,
+        x: independent.x + CLONE_OFFSET,
+        y: independent.y + CLONE_OFFSET,
       });
       // Custom rate AND power nodes own their recipe (the dialed rate or
       // the baked settings live on it), so the clone gets its own copy -
@@ -2910,9 +2951,12 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       }
       const clone = structuredClone(storage);
       clone.id = createId("storage");
+      clone.parentId = undefined;
+      const absolute = absoluteCardPosition(state.project, storage);
+      const independent = relativeCardPosition(state.project, storage, absolute, undefined);
       clone.position = snapPositionToGrid({
-        x: storage.position.x + CLONE_OFFSET,
-        y: storage.position.y + CLONE_OFFSET,
+        x: independent.x + CLONE_OFFSET,
+        y: independent.y + CLONE_OFFSET,
       });
       const project = touchProject({
         ...state.project,
@@ -3092,27 +3136,67 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
     set((state) => {
       const moveById = new Map(moves.map((move) => [move.id, move] as const));
       const currentPockets = state.project.pockets ?? [];
+      const cardById = new Map(
+        [...state.project.nodes, ...(state.project.storages ?? [])].map((card) => [card.id, card]),
+      );
+      const ownerChangeById = new Map<string, string | undefined>();
+      for (const move of moves) {
+        const card = cardById.get(move.id);
+        if (card && move.owner && move.owner.pocketId !== card.pocketId) {
+          ownerChangeById.set(move.id, move.owner.pocketId);
+        }
+      }
+      // React Flow carries an attachment tree with its parent. When that
+      // parent changes boards, the children change boards with it too; their
+      // relative positions stay untouched.
+      const inheritedOwner = (item: {
+        id: string;
+        parentId?: string;
+        pocketId?: string;
+      }): string | undefined => {
+        const seen = new Set<string>([item.id]);
+        let parentId = item.parentId;
+        while (parentId !== undefined && !seen.has(parentId)) {
+          seen.add(parentId);
+          if (ownerChangeById.has(parentId)) {
+            return ownerChangeById.get(parentId);
+          }
+          parentId = cardById.get(parentId)?.parentId;
+        }
+        return item.pocketId;
+      };
       let moved = false;
       const applyMoves = <
-        T extends { id: string; position: { x: number; y: number }; pocketId?: string },
+        T extends {
+          id: string;
+          position: { x: number; y: number };
+          pocketId?: string;
+          parentId?: string;
+        },
       >(
         items: T[],
       ): T[] =>
         items.map((item) => {
           const move = moveById.get(item.id);
-          if (!move) {
-            return item;
-          }
-          const nextOwner = move.owner ? move.owner.pocketId : item.pocketId;
+          const nextOwner = move?.owner ? move.owner.pocketId : inheritedOwner(item);
+          const nextParent = move?.attachment ? move.attachment.parentId : item.parentId;
           if (
-            move.position.x === item.position.x &&
-            move.position.y === item.position.y &&
-            nextOwner === item.pocketId
+            (!move && nextOwner === item.pocketId) ||
+            (move &&
+              move.position.x === item.position.x &&
+              move.position.y === item.position.y &&
+              nextOwner === item.pocketId &&
+              nextParent === item.parentId)
           ) {
             return item;
           }
           moved = true;
-          return { ...item, position: move.position, pocketId: nextOwner };
+          return {
+            ...item,
+            position: move?.position ?? item.position,
+            pocketId: nextOwner,
+            ...(move?.attachment ? { parentId: nextParent } : undefined),
+          };
         });
 
       // A pocket may not become its own descendant. The drop point sits
@@ -3216,8 +3300,22 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
           return { ...item, position: position ?? item.position, pocketId: nextOwner };
         });
 
-      const nodes = applyMoves(state.project.nodes);
-      const storages = state.project.storages ? applyMoves(state.project.storages) : undefined;
+      const arrangedIds = new Set(moves.map((move) => move.id));
+      for (const move of moves) {
+        for (const id of attachmentDescendantIds(state.project, move.id)) {
+          arrangedIds.add(id);
+        }
+      }
+      const clearArrangedAttachments = <T extends { id: string; parentId?: string }>(items: T[]): T[] =>
+        items.map((item) => {
+          if (!arrangedIds.has(item.id) || item.parentId === undefined) return item;
+          changed = true;
+          return { ...item, parentId: undefined };
+        });
+      const nodes = clearArrangedAttachments(applyMoves(state.project.nodes));
+      const storages = state.project.storages
+        ? clearArrangedAttachments(applyMoves(state.project.storages))
+        : undefined;
       if (addBoards && addBoards.length > 0) {
         changed = true;
       }
@@ -3322,17 +3420,18 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
         nodeIds,
       );
       const doomedEdges = new Set(edgeIds);
-      const nodes = state.project.nodes.filter((node) => !doomedItems.has(node.id));
-      const storages = (state.project.storages ?? []).filter(
+      const detached = detachCardsFromDeleted(state.project, doomedItems);
+      const nodes = detached.nodes.filter((node) => !doomedItems.has(node.id));
+      const storages = (detached.storages ?? []).filter(
         (storage) => !doomedItems.has(storage.id),
       );
-      const annotations = (state.project.annotations ?? []).filter(
+      const annotations = (detached.annotations ?? []).filter(
         (annotation) => !doomedItems.has(annotation.id),
       );
-      const pockets = (state.project.pockets ?? []).filter(
+      const pockets = (detached.pockets ?? []).filter(
         (pocket) => !doomedPockets.has(pocket.id),
       );
-      const edges = state.project.edges.filter(
+      const edges = detached.edges.filter(
         (edge) =>
           !doomedEdges.has(edge.id) &&
           !doomedItems.has(edge.source) &&
@@ -3348,9 +3447,8 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
         return state;
       }
 
-      const project = touchProject(
-        pruneOrphanStorages({ ...state.project, nodes, storages, annotations, pockets, edges }),
-      );
+      const withoutSelection = { ...detached, nodes, storages, annotations, pockets, edges };
+      const project = touchProject(pruneOrphanStorages(withoutSelection));
       const pendingConnectionNodeId = state.pendingResourceConnection?.nodeId;
       return withProjectHistory(state, {
         project,
@@ -3441,6 +3539,31 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
         clone.position = placeAt(storage.position, clone.pocketId);
         return clone;
       });
+      // Attachment ids are remapped with the rest of the clipboard. A child
+      // pasted without its parent becomes independent at the same screen spot.
+      const payloadProject: FactoryProject = { ...state.project, ...payload };
+      const remapCardAttachment = <T extends FactoryNode | FactoryStorage>(card: T): T => {
+        const original = [...payload.nodes, ...payload.storages].find(
+          (entry) => idMap.get(entry.id) === card.id,
+        );
+        if (!original?.parentId) return card;
+        const parentId = idMap.get(original.parentId);
+        if (parentId) return { ...card, parentId };
+        const absolute = absoluteCardPosition(payloadProject, original);
+        const independent = relativeCardPosition(payloadProject, original, absolute, undefined);
+        return {
+          ...card,
+          parentId: undefined,
+          position: placeAt(independent, card.pocketId),
+        };
+      };
+      for (let index = 0; index < nodes.length; index += 1) {
+        nodes[index] = remapCardAttachment(nodes[index]!);
+      }
+      for (let index = 0; index < storages.length; index += 1) {
+        storages[index] = remapCardAttachment(storages[index]!);
+      }
+
       const annotations = payload.annotations.map((annotation) => {
         const clone = structuredClone(annotation);
         clone.id = createId("annotation");
@@ -3642,6 +3765,14 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
         return state;
       }
 
+      const detached = detachCardAttachments(
+        state.project,
+        new Set([
+          ...selected,
+          ...[...selected].flatMap((id) => [...attachmentDescendantIds(state.project, id)]),
+        ]),
+      );
+
       // A selected member may already sit inside another open board; the new
       // frame keeps ONE space, so everything converts to canvas coordinates
       // first, and the frame fits around where things STAND — wrapping never
@@ -3661,12 +3792,12 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       // Footprints are estimated exactly as expandPocket estimates them;
       // overshooting only makes the frame roomy.
       const footprints = [
-        ...memberNodes.map((node) => ({
+        ...detached.nodes.filter((node) => selected.has(node.id)).map((node) => ({
           ...absolutize(node.position, node.pocketId),
           width: RECIPE_NODE_WIDTH,
           height: BOARD_GRID * 14,
         })),
-        ...memberStorages.map((storage) => ({
+        ...(detached.storages ?? []).filter((storage) => selected.has(storage.id)).map((storage) => ({
           ...absolutize(storage.position, storage.pocketId),
           width: STORAGE_NODE_WIDTH,
           height: STORAGE_NODE_HEIGHT,
@@ -3735,11 +3866,11 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
 
       const project = touchProject({
         ...state.project,
-        nodes: intoBoard(state.project.nodes),
-        storages: state.project.storages ? intoBoard(state.project.storages) : undefined,
-        annotations: state.project.annotations ? intoBoard(state.project.annotations) : undefined,
+        nodes: intoBoard(detached.nodes),
+        storages: detached.storages ? intoBoard(detached.storages) : undefined,
+        annotations: detached.annotations ? intoBoard(detached.annotations) : undefined,
         pockets: [
-          ...(state.project.pockets ?? []).map((entry) => {
+          ...(detached.pockets ?? []).map((entry) => {
             if (!selected.has(entry.id)) {
               return entry;
             }
@@ -3771,6 +3902,15 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       // never stood open kept its members' own coordinates, which surface
       // verbatim.
       const fitted = pocket.size !== undefined;
+      const detached = detachCardAttachments(
+        state.project,
+        new Set([
+          ...state.project.nodes.filter((node) => node.pocketId === pocketId).map((node) => node.id),
+          ...(state.project.storages ?? [])
+            .filter((storage) => storage.pocketId === pocketId)
+            .map((storage) => storage.id),
+        ]),
+      );
       const surface = <T extends { pocketId?: string; position: { x: number; y: number } }>(
         items: T[],
       ): T[] =>
@@ -3809,12 +3949,12 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
 
       const project = touchProject({
         ...state.project,
-        nodes: surface(state.project.nodes),
-        storages: state.project.storages ? surface(state.project.storages) : undefined,
-        annotations: state.project.annotations
-          ? surface(state.project.annotations)
+        nodes: surface(detached.nodes),
+        storages: detached.storages ? surface(detached.storages) : undefined,
+        annotations: detached.annotations
+          ? surface(detached.annotations)
           : undefined,
-        pockets: (state.project.pockets ?? [])
+        pockets: (detached.pockets ?? [])
           .filter((entry) => entry.id !== pocketId)
           .map((entry) =>
             entry.parentPocketId === pocketId
@@ -3936,6 +4076,13 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       // now measured from the frame's corner. Wires are left entirely alone
       // - a board says nothing about wiring.
       const selected = new Set(memberIds ?? []);
+      const detached = detachCardAttachments(
+        state.project,
+        new Set([
+          ...selected,
+          ...[...selected].flatMap((id) => [...attachmentDescendantIds(state.project, id)]),
+        ]),
+      );
       const adopt = <
         T extends { id: string; pocketId?: string; position: { x: number; y: number } },
       >(
@@ -3953,8 +4100,8 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
 
       const project = touchProject({
         ...state.project,
-        nodes: adopt(state.project.nodes),
-        storages: state.project.storages ? adopt(state.project.storages) : undefined,
+        nodes: adopt(detached.nodes),
+        storages: detached.storages ? adopt(detached.storages) : undefined,
         annotations: state.project.annotations ? adopt(state.project.annotations) : undefined,
         pockets: [
           ...(state.project.pockets ?? []).map((entry) =>
@@ -3999,12 +4146,12 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       // overshooting only makes the frame roomy.
       const footprints = [
         ...memberNodes.map((node) => ({
-          ...node.position,
+          ...cardPositionInPocket(state.project, node),
           width: RECIPE_NODE_WIDTH,
           height: BOARD_GRID * 14,
         })),
         ...memberStorages.map((storage) => ({
-          ...storage.position,
+          ...cardPositionInPocket(state.project, storage),
           width: STORAGE_NODE_WIDTH,
           height: STORAGE_NODE_HEIGHT,
         })),
@@ -4050,11 +4197,21 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
         height: Math.max(BOARD_WINDOW_MIN_HEIGHT, sized.height),
       };
 
-      const rebase = <T extends { pocketId?: string; position: { x: number; y: number } }>(
+      const memberCardIds = new Set(
+        [...memberNodes, ...memberStorages].map((card) => card.id),
+      );
+      const rebase = <
+        T extends {
+          pocketId?: string;
+          parentId?: string;
+          position: { x: number; y: number };
+        },
+      >(
         items: T[],
       ): T[] =>
         items.map((item) =>
-          item.pocketId === pocketId
+          item.pocketId === pocketId &&
+          (item.parentId === undefined || !memberCardIds.has(item.parentId))
             ? {
                 ...item,
                 position: {
@@ -4169,13 +4326,26 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       // dragged outward reveals more floor instead of towing the cards.
       const dx = pocket.position.x - position.x;
       const dy = pocket.position.y - position.y;
-      const shift = <T extends { pocketId?: string; position: { x: number; y: number } }>(
+      const memberCardIds = new Set(
+        [
+          ...state.project.nodes.filter((node) => node.pocketId === pocketId),
+          ...(state.project.storages ?? []).filter((storage) => storage.pocketId === pocketId),
+        ].map((card) => card.id),
+      );
+      const shift = <
+        T extends {
+          pocketId?: string;
+          parentId?: string;
+          position: { x: number; y: number };
+        },
+      >(
         items: T[],
       ): T[] =>
         dx === 0 && dy === 0
           ? items
           : items.map((item) =>
-              item.pocketId === pocketId
+              item.pocketId === pocketId &&
+              (item.parentId === undefined || !memberCardIds.has(item.parentId))
                 ? { ...item, position: { x: item.position.x + dx, y: item.position.y + dy } }
                 : item,
             );
@@ -5513,10 +5683,19 @@ function pruneOrphanStorages(project: FactoryProject): FactoryProject {
   // A drawer with a declared pool side is never an orphan: in pool mode it
   // has no wires by design (the side IS its link), and it must survive every
   // other edit on the board - and the trip back to build or solve.
-  const nextStorages = storages.filter(
-    (storage) => storage.poolSide !== undefined || linkedStorageIds.has(storage.id),
+  const removedIds = new Set(
+    storages
+      .filter((storage) => storage.poolSide === undefined && !linkedStorageIds.has(storage.id))
+      .map((storage) => storage.id),
   );
-  return nextStorages.length === storages.length ? project : { ...project, storages: nextStorages };
+  if (removedIds.size === 0) {
+    return project;
+  }
+  const detached = detachCardsFromDeleted(project, removedIds);
+  return {
+    ...detached,
+    storages: (detached.storages ?? []).filter((storage) => !removedIds.has(storage.id)),
+  };
 }
 
 function pruneInvalidEdgesAndOrphanStorages(project: FactoryProject): FactoryProject {

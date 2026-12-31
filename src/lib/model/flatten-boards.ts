@@ -1,4 +1,5 @@
 import type { FactoryProject } from "./types";
+import { detachAllCardAttachments } from "./card-attachments";
 
 /**
  * THE DUMP BEFORE THE ARRANGE (unless "Keep boards on rearrange" is on).
@@ -15,6 +16,7 @@ export function flattenBoards(project: FactoryProject): FactoryProject {
   if (pockets.length === 0) {
     return project;
   }
+  const detached = detachAllCardAttachments(project);
   const byId = new Map(pockets.map((pocket) => [pocket.id, pocket]));
   // A board that has ever been fitted (it carries a `size`) holds
   // frame-relative member positions, so its corner is added back; a legacy
@@ -50,9 +52,9 @@ export function flattenBoards(project: FactoryProject): FactoryProject {
     });
   return {
     ...project,
-    nodes: surface(project.nodes),
-    storages: project.storages ? surface(project.storages) : project.storages,
-    annotations: project.annotations ? surface(project.annotations) : project.annotations,
+    nodes: surface(detached.nodes),
+    storages: detached.storages ? surface(detached.storages) : detached.storages,
+    annotations: detached.annotations ? surface(detached.annotations) : detached.annotations,
     pockets: [],
   };
 }
