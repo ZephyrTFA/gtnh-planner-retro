@@ -161,6 +161,12 @@ function cookieFrom(response: Response): string {
 const credentials = { username: "alice", password: "password123", turnstileToken: "token" };
 
 describe("password hashing", () => {
+  it("uses a work factor supported by Cloudflare Workers", async () => {
+    const stored = await hashPassword(credentials.password);
+    expect(stored).toMatch(/^pbkdf2-sha256\$100000\$/);
+    expect(await verifyPassword(credentials.password, stored)).toBe(true);
+  });
+
   it("verifies the right password and rejects the wrong one", async () => {
     const stored = await hashPassword(credentials.password, 1_000);
     expect(stored).toMatch(/^pbkdf2-sha256\$1000\$/);

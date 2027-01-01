@@ -22,7 +22,8 @@ export interface AuthEnv {
 }
 
 export const SESSION_COOKIE = "gtnh_session";
-export const PBKDF2_ITERATIONS = 600_000;
+// Cloudflare Workers rejects PBKDF2 iteration counts above 100000.
+export const PBKDF2_ITERATIONS = 100_000;
 
 const SESSION_DAYS = 30;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
@@ -405,7 +406,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
     expected.length !== 32 ||
     !Number.isSafeInteger(iterations) ||
     iterations < 1 ||
-    iterations > 1_000_000
+    iterations > PBKDF2_ITERATIONS
   ) {
     return false;
   }
