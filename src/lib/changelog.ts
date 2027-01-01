@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.13.1",
+    date: "2027-01-01",
+    headline: "Fixes EU drawer overclocking",
+    notes: [
+      "Machines keep their configured production rate when an EU drawer supplies power.",
+    ],
+  },
+  {
     version: "1.13.0",
     date: "2027-01-01",
     headline: "Remembers plan datasets",

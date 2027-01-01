@@ -208,6 +208,47 @@ describe("EU generator wiring", () => {
     }
   });
 
+  it("does not overclock a machine when an EU drawer supplies its power", () => {
+    const ebf: Recipe = {
+      ...machineRecipe(),
+      id: "ebf",
+      machineType: "Blast Furnace",
+      minimumTier: "MV",
+      durationTicks: 100,
+      eut: 120,
+      outputs: [{ kind: "item", id: "steel", amount: 1, displayName: "Steel" }],
+    };
+    const result = calculateThroughput(
+      project({
+        recipes: [ebf],
+        nodes: [
+          {
+            ...node("machine", "ebf"),
+            overclockTier: "MV",
+            hatchVoltageTier: "MV",
+            hatchAmps: 1,
+            powerEuT: 128,
+          },
+        ],
+        storages: [
+          { id: "eu", kind: "power", resourceId: "eu", position: { x: 0, y: 0 } },
+          {
+            id: "product",
+            kind: "item",
+            resourceId: "steel",
+            position: { x: 0, y: 0 },
+            drainMode: "trash",
+          },
+        ],
+        edges: [wire("eu", "machine", "power", "eu"), wire("machine", "product", "item", "steel")],
+      }),
+      { generatedAt: "fixed" },
+    );
+
+    expect(result.nodes.machine.outputs["item:steel"]?.amountPerSecond).toBeCloseTo(0.2, 5);
+    expect(result.nodes.machine.inputs["power:eu"]?.amountPerSecond).toBeCloseTo(2400, 5);
+  });
+
   it("connects a generator EU output to a machine EU input", () => {
     useFactoryStore.getState().setProject(
       project({

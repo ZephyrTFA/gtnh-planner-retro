@@ -163,14 +163,19 @@ export function getEuPowerNode(project: FactoryProject, node: FactoryNode): Fact
     return node;
   }
   const supplyPerSecond = getEuWireSupplyPerSecond(project, node.id);
+  // A drawer is an unlimited supply, not a bigger energy hatch. Keep the
+  // machine's built power settings instead of turning infinity into a MAX-tier
+  // budget that overclocks every recipe.
+  if (!Number.isFinite(supplyPerSecond)) {
+    cache.set(node.id, node);
+    return node;
+  }
   const powered: FactoryNode = {
     ...node,
     hatchVoltageTier: undefined,
     hatchAmps: undefined,
     powerInputMode: undefined,
-    powerEuT: Number.isFinite(supplyPerSecond)
-      ? supplyPerSecond / TICKS_PER_SECOND
-      : Number.MAX_SAFE_INTEGER,
+    powerEuT: supplyPerSecond / TICKS_PER_SECOND,
   };
   cache.set(node.id, powered);
   return powered;
