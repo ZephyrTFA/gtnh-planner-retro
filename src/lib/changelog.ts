@@ -41,6 +41,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.10.0",
+    date: "2027-01-01",
+    headline: "Adds GTNH 2.9.3 and fixes card browsing",
+    notes: [
+      "The game picker now includes GTNH 2.9.3 and updated addon packs.",
+      "Power cards can show their generators from the recipe menu.",
+      "Mobile card resizing and imported recipe matching stay in sync when a plan changes.",
+    ],
+  },
+  {
     version: "1.9.2",
     date: "2026-12-31",
     headline: "Respects voltage on EU wires",
