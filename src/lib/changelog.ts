@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.9.1",
+    date: "2026-12-31",
+    headline: "Adds attachment priority and master labels",
+    notes: [
+      "Cards attach to suppliers, then consumers, then other cards, and attached cards show their master's name.",
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-12-31",
     headline: "Adds resizable and attachable board cards",
