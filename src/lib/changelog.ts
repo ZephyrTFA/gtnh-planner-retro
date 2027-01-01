@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.9.0",
+    date: "2026-12-31",
+    headline: "Adds resizable and attachable board cards",
+    notes: [
+      "Drag a card beside another to attach it, and use Reset card size in the card menu to restore its usual footprint.",
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-12-23",
     headline: "Adds water generation and farm supply tracking",
