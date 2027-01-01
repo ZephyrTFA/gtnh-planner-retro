@@ -9,6 +9,7 @@ import {
   originAllowed,
   readCapped,
   verifyTurnstile,
+  type RateLimiter,
 } from "./http";
 import {
   REQUEST_API_PATH,
@@ -43,6 +44,10 @@ export type { RateLimiter } from "./http";
 
 export interface Env extends AuthEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Per sender, keyed on CF-Connecting-IP. */
+  REQUEST_LIMIT_PER_IP: RateLimiter;
+  /** For the whole site, whoever sends. */
+  REQUEST_LIMIT_GLOBAL: RateLimiter;
   /** owner/repo the issues are filed on. */
   GITHUB_REPO?: string;
   /** Secret: a fine-grained token with Issues read/write on GITHUB_REPO only. */

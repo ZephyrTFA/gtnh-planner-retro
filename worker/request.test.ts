@@ -36,6 +36,8 @@ function makeEnv(overrides: Partial<Env> = {}) {
     ASSETS: assets,
     REQUEST_LIMIT_PER_IP: perIp,
     REQUEST_LIMIT_GLOBAL: global,
+    AUTH_LIMIT_PER_IP: perIp,
+    AUTH_LIMIT_GLOBAL: global,
     SITE_ORIGIN: DEFAULT_SITE_ORIGIN,
     GITHUB_REPO: "ZephyrTFA/gtnh-planner-retro",
     GITHUB_ACCESS_TOKEN: "github-token",

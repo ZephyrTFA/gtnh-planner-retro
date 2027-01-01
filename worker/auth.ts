@@ -14,8 +14,8 @@ import {
 
 export interface AuthEnv {
   DB: D1Database;
-  REQUEST_LIMIT_PER_IP: RateLimiter;
-  REQUEST_LIMIT_GLOBAL: RateLimiter;
+  AUTH_LIMIT_PER_IP: RateLimiter;
+  AUTH_LIMIT_GLOBAL: RateLimiter;
   SITE_ORIGIN?: string;
   LOCAL_DEV?: string;
   TURNSTILE_SECRET?: string;
@@ -95,7 +95,7 @@ function checkOrigin(request: Request, env: AuthEnv): OriginResult {
 
 async function perIpAllowed(request: Request, env: AuthEnv): Promise<boolean> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
-  return (await env.REQUEST_LIMIT_PER_IP.limit({ key: ip || "no-address" })).success;
+  return (await env.AUTH_LIMIT_PER_IP.limit({ key: ip || "no-address" })).success;
 }
 
 async function parseCredentials(request: Request): Promise<{ data: AuthCredentials } | Response> {
@@ -146,7 +146,7 @@ async function checkBot(
   if (verdict !== "passed") {
     return fail(verdict === "failed" ? "bot-check-failed" : "bot-check-unavailable");
   }
-  if (!(await env.REQUEST_LIMIT_GLOBAL.limit({ key: "site" })).success) {
+  if (!(await env.AUTH_LIMIT_GLOBAL.limit({ key: "site" })).success) {
     return fail("rate-limited");
   }
   return null;

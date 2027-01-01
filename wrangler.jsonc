@@ -41,7 +41,10 @@
   // unique to this account.
   "ratelimits": [
     { "name": "REQUEST_LIMIT_PER_IP", "namespace_id": "4101", "simple": { "limit": 3, "period": 60 } },
-    { "name": "REQUEST_LIMIT_GLOBAL", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } }
+    { "name": "REQUEST_LIMIT_GLOBAL", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } },
+    // Authentication has separate allowances so the request form cannot exhaust them.
+    { "name": "AUTH_LIMIT_PER_IP", "namespace_id": "4103", "simple": { "limit": 10, "period": 60 } },
+    { "name": "AUTH_LIMIT_GLOBAL", "namespace_id": "4104", "simple": { "limit": 60, "period": 60 } }
   ],
   "routes": [{ "pattern": "gtnhplanretro.tfaluc.com", "custom_domain": true }],
   "workers_dev": false,

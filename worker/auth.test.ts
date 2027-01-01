@@ -103,15 +103,17 @@ function limiter() {
 
 function makeEnv(overrides: Partial<AuthEnv> = {}) {
   const db = new FakeD1();
+  const perIp = limiter();
+  const global = limiter();
   const env: AuthEnv = {
     DB: db,
-    REQUEST_LIMIT_PER_IP: limiter(),
-    REQUEST_LIMIT_GLOBAL: limiter(),
+    AUTH_LIMIT_PER_IP: perIp,
+    AUTH_LIMIT_GLOBAL: global,
     SITE_ORIGIN: DEFAULT_SITE_ORIGIN,
     TURNSTILE_SECRET: "turnstile-secret",
     ...overrides,
   };
-  return { env, db };
+  return { env, db, perIp, global };
 }
 
 function network(action: "register" | "login", success = true) {
@@ -160,7 +162,7 @@ describe("password hashing", () => {
 
 describe("authentication endpoints", () => {
   it("registers, reads the session, and logs out", async () => {
-    const { env, db } = makeEnv();
+    const { env, db, perIp, global } = makeEnv();
     const registered = await handleAuth(
       post("/api/auth/register", credentials),
       env,
@@ -172,6 +174,8 @@ describe("authentication endpoints", () => {
     expect(registered.headers.get("Set-Cookie")).toContain("Secure");
     expect(db.users.size).toBe(1);
     expect(db.sessions.size).toBe(1);
+    expect(perIp.limit).toHaveBeenCalledTimes(1);
+    expect(global.limit).toHaveBeenCalledTimes(1);
     expect([...db.users.values()][0]!.password_hash).not.toBe(credentials.password);
 
     const cookie = cookieFrom(registered);

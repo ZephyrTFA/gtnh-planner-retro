@@ -64,8 +64,9 @@ without exposing database details.
   `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
 - Labels to create on the repository first (the token cannot): `from-site`, `kind:bug`,
   `kind:feature`, `kind:recipe-data`, `kind:other`.
-- Rate limits are the `ratelimits` bindings (3 a minute per address, 20 a minute for the
-  site). Cloudflare counts them per location, so they brake floods rather than count
+- Rate limits are the `ratelimits` bindings. The request form uses 3 a minute per address
+  and 20 a minute for the site; authentication uses separate 10-a-minute and 60-a-minute
+  allowances. Cloudflare counts them per location, so they brake floods rather than count
   exactly.
 
 ## Running it locally
