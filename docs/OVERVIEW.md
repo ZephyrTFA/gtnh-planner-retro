@@ -8,9 +8,10 @@ document is the map those areas sit on, not the rules.
 
 One Next.js app in `output: "export"` mode (`next.config.ts`): `npm run build` writes a folder
 of static files in `out/`. The only code that runs on a server is one Cloudflare Worker for the
-request form and authentication (`worker/`, and only for `/api/*`). The Worker also has a provisioned D1 database
-binding (`DB` in `wrangler.jsonc`), used by the authentication routes in `worker/auth.ts`; plan
-storage and short IDs are a later phase. Everything else,
+request form, authentication and hosted plans (`worker/`, and only for `/api/*`). The Worker has
+provisioned D1 (`DB`) and R2 (`PLANS`) bindings. Authentication uses D1 for users and sessions;
+`worker/plans.ts` uses D1 for plan metadata, revisions and short IDs, and R2 for plan JSON. The
+static client still keeps its plan of record in IndexedDB until the next UI phase. Everything else,
 recipe search, the LP solve, wire routing, auto-arrange, runs in the visitor's browser, in four
 esbuild-bundled Web Workers (`tools/build-workers.mjs`, started through `src/lib/worker-url.ts`):
 `dataset`, `solve-books`, `grid-route`, `arrange`.

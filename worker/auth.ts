@@ -28,7 +28,7 @@ const SESSION_DAYS = 30;
 const MAX_AUTH_BODY_BYTES = 4 * 1024;
 const encoder = new TextEncoder();
 
-type AuthErrorCode =
+export type AuthErrorCode =
   | "not-found"
   | "method-not-allowed"
   | "bad-origin"
@@ -42,7 +42,9 @@ type AuthErrorCode =
   | "bot-check-unavailable"
   | "unauthorized"
   | "invalid-credentials"
-  | "username-taken";
+  | "username-taken"
+  | "forbidden"
+  | "conflict";
 
 const STATUS: Record<AuthErrorCode, number> = {
   "not-found": 404,
@@ -59,13 +61,15 @@ const STATUS: Record<AuthErrorCode, number> = {
   unauthorized: 401,
   "invalid-credentials": 401,
   "username-taken": 409,
+  forbidden: 403,
+  conflict: 409,
 };
 
-function fail(error: AuthErrorCode, extra?: Record<string, string>): Response {
+export function fail(error: AuthErrorCode, extra?: Record<string, string>): Response {
   return apiResponse({ ok: false, error }, STATUS[error], extra);
 }
 
-function methodNotAllowed(allow: string): Response {
+export function methodNotAllowed(allow: string): Response {
   return fail("method-not-allowed", { Allow: allow });
 }
 
@@ -78,9 +82,14 @@ export function isAuthPath(pathname: string): boolean {
   return pathname === "/api/auth" || pathname.startsWith("/api/auth/");
 }
 
-type OriginResult = { origin: string } | Response;
+export interface OriginEnv {
+  SITE_ORIGIN?: string;
+  LOCAL_DEV?: string;
+}
 
-function checkOrigin(request: Request, env: AuthEnv): OriginResult {
+export type OriginResult = { origin: string } | Response;
+
+export function checkOrigin(request: Request, env: OriginEnv): OriginResult {
   const origin = request.headers.get("Origin");
   if (!origin) {
     return request.method === "GET" ? { origin: "" } : fail("bad-origin");
@@ -215,7 +224,7 @@ interface UserRow {
   password_hash: string;
 }
 
-interface SessionUserRow {
+export interface SessionUserRow {
   id: string;
   username: string;
 }
@@ -324,6 +333,22 @@ function readSessionCookie(request: Request): string | undefined {
     }
   }
   return undefined;
+}
+
+/** Resolve the raw cookie to a user without exposing the token or password hash. */
+export async function getSessionUser(
+  request: Request,
+  env: { DB: D1Database },
+): Promise<SessionUserRow | null> {
+  const token = readSessionCookie(request);
+  if (!token) {
+    return null;
+  }
+  return env.DB.prepare(
+    "SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+  )
+    .bind(await hashToken(token), Date.now())
+    .first<SessionUserRow>();
 }
 
 async function makeSession(userId: string) {

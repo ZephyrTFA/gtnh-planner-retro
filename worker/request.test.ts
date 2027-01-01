@@ -33,11 +33,14 @@ function makeEnv(overrides: Partial<Env> = {}) {
   const assets = { fetch: vi.fn(async () => new Response("asset", { status: 200 })) };
   const env: Env = {
     DB: {} as Env["DB"],
+    PLANS: {} as Env["PLANS"],
     ASSETS: assets,
     REQUEST_LIMIT_PER_IP: perIp,
     REQUEST_LIMIT_GLOBAL: global,
     AUTH_LIMIT_PER_IP: perIp,
     AUTH_LIMIT_GLOBAL: global,
+    PLAN_LIMIT_PER_IP: perIp,
+    PLAN_LIMIT_GLOBAL: global,
     SITE_ORIGIN: DEFAULT_SITE_ORIGIN,
     GITHUB_REPO: "ZephyrTFA/gtnh-planner-retro",
     GITHUB_ACCESS_TOKEN: "github-token",
@@ -216,6 +219,12 @@ describe("refusals, cheapest first, before Turnstile or GitHub", () => {
       expect(net.calls).toHaveLength(0);
       expect(assets.fetch).not.toHaveBeenCalled();
     }
+  });
+
+  it("routes hosted plan paths to the plan handler", async () => {
+    const { env } = makeEnv();
+    const response = await handle(new Request("https://gtnhplanretro.tfaluc.com/api/plans"), env);
+    expect(response.status).toBe(401);
   });
 
   it("answers 405 to anything but POST", async () => {

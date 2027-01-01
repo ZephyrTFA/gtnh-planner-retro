@@ -63,6 +63,13 @@ inherits the open one's pack. Picking a pack never edits a read-only plan.
   and metadata only, never a timed live-board photo (capturing forced glance mode and
   stalled the board every minute).
 
+## Hosted plan API (worker/plans.ts)
+
+The browser's plan of record remains IndexedDB. The Worker exposes `/api/plans` for the next
+account-sync and UI phase; no current client path calls it yet. D1 stores ownership, metadata,
+short IDs and revision rows, while R2 stores each revision's JSON. Public short links use
+`/?plan=<shortId>` once the client integration lands.
+
 ## Account sync (src/lib/library/library-sync.ts)
 
 - The Supabase instance is small. Pushes wait for 5 s of quiet (30 s max while editing,

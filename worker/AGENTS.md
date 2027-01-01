@@ -1,4 +1,4 @@
-# Request and auth Worker (worker/index.ts, worker/request.ts, worker/auth.ts)
+# Request, auth and plan Worker (worker/index.ts, worker/request.ts, worker/auth.ts, worker/plans.ts)
 
 The site's server code. `index.ts` is the entry and exports the handler only (the
 runtime refuses a main module with any other named export). `POST /api/request` takes the Help menu's "Send a request"
@@ -6,8 +6,10 @@ form (`src/components/RequestDialog.tsx`) and files it as an issue on the privat
 repository. The schema both ends share is `src/lib/requests/request-schema.ts`.
 The D1-backed authentication routes are in `auth.ts`, with their schema in
 `src/lib/requests/auth-schema.ts` and migration in `migrations/0001_auth.sql`.
-Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `src/components/RequestDialog.test.tsx`,
-`tools/security-headers.test.mjs`.
+Hosted plan routes are in `plans.ts`, with their schema in
+`src/lib/requests/plan-schema.ts` and migration in `migrations/0002_plans.sql`.
+Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`,
+`src/components/RequestDialog.test.tsx`, `tools/security-headers.test.mjs`.
 
 ## Only /api/* runs code
 
@@ -18,8 +20,8 @@ Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `src/components/RequestD
   missing file fetched by script) may still reach the script; `wrangler dev` serves those
   from the 404 page without running it. Either way the script hands anything outside
   /api/* straight back to `env.ASSETS`; keep that branch free of work.
-- Under /api/* only `POST /api/request` and the `/api/auth/*` routes do anything; other paths
-  answer 404, other methods 405, without touching GitHub or D1.
+- Under /api/* only `POST /api/request`, the `/api/auth/*` routes and the `/api/plans/*` routes
+  do anything; other paths answer 404, other methods 405, without touching GitHub or D1.
 
 ## Checks, cheapest first
 
@@ -34,6 +36,11 @@ Registration and login use the same Origin, JSON, body-cap, schema, per-address,
 site-wide checks, with `register` and `login` as their respective Turnstile actions. Logout and
 `GET /api/auth/me` use the session cookie and the per-address limit. D1 failures return 503
 without exposing database details.
+
+Plan writes require the session cookie and validate the complete factory-project schema before
+writing. D1 stores ownership, metadata, short IDs and revision rows; R2 stores each revision's
+JSON under `plans/<plan-id>/<revision>`. `GET /api/plans/shared/<short-id>` is public, while the
+other plan routes require their owner's session. Deletes are soft deletes.
 
 ## The issue
 
@@ -57,17 +64,19 @@ without exposing database details.
   `.env.production` is local and `.env.example` names the variables.
 - Vars in `wrangler.jsonc`: `SITE_ORIGIN`, `GITHUB_REPO`. The Turnstile widget's allowed
   hostnames must include the site's.
-- D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. The auth
-  routes use it for users and sessions; plan storage is a later phase. Apply migrations with
-  `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
+- D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. Authentication
+  uses it for users and sessions; plan routes use it for metadata and revisions. Apply migrations
+  with `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
   `cloudflare-deploy.env` stores a scoped D1 read/write token as `D1_KEY`; use it as
   `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
+- R2: the `gtnh-planner-retro` bucket is bound as `PLANS` for plan JSON. The deploy token can
+  administer R2; the D1-only token cannot.
 - Labels to create on the repository first (the token cannot): `from-site`, `kind:bug`,
   `kind:feature`, `kind:recipe-data`, `kind:other`.
 - Rate limits are the `ratelimits` bindings. The request form uses 3 a minute per address
   and 20 a minute for the site; authentication uses separate 10-a-minute and 60-a-minute
-  allowances. Cloudflare counts them per location, so they brake floods rather than count
-  exactly.
+  allowances; plans use 20-a-minute and 120-a-minute allowances. Cloudflare counts them per
+  location, so they brake floods rather than count exactly.
 
 ## Running it locally
 
