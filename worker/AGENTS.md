@@ -50,6 +50,9 @@ and GitHub are never called for a request that fails an earlier check.
   `.env.production` is local and `.env.example` names the variables.
 - Vars in `wrangler.jsonc`: `SITE_ORIGIN`, `GITHUB_REPO`. The Turnstile widget's allowed
   hostnames must include the site's.
+- D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. The request
+  Worker does not use it yet. The maintainer's untracked `cloudflare-deploy.env` stores a scoped
+  D1 read/write token as `D1_KEY`; use it as `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
 - Labels to create on the repository first (the token cannot): `from-site`, `kind:bug`,
   `kind:feature`, `kind:recipe-data`, `kind:other`.
 - Rate limits are the `ratelimits` bindings (3 a minute per address, 20 a minute for the

@@ -24,6 +24,13 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gtnh-planner-retro",
+      "database_id": "0d6be3d7-e636-4252-a8bc-49730ead21a3"
+    }
+  ],
   "vars": {
     "SITE_ORIGIN": "https://gtnhplanretro.tfaluc.com",
     "GITHUB_REPO": "ZephyrTFA/gtnh-planner-retro"
