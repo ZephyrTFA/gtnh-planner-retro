@@ -1,4 +1,15 @@
 import "../src/lib/zod-config";
+import { handleAuth, isAuthPath, type AuthEnv } from "./auth";
+import {
+  API_HEADERS,
+  DEFAULT_SITE_ORIGIN,
+  SITEVERIFY_URL,
+  TURNSTILE_TEST_SECRETS,
+  isJson,
+  originAllowed,
+  readCapped,
+  verifyTurnstile,
+} from "./http";
 import {
   REQUEST_API_PATH,
   REQUEST_KIND_LABELS,
@@ -9,9 +20,13 @@ import {
   type SiteRequest,
 } from "../src/lib/requests/request-schema";
 
+export { DEFAULT_SITE_ORIGIN, SITEVERIFY_URL, originAllowed, readCapped, verifyTurnstile } from "./http";
+export type { RateLimiter } from "./http";
+
 /**
- * The site's one piece of server code: `POST /api/request` files the "Send a
- * request" form as an issue on the private GitHub repository.
+ * The request-form half of the site's server code: `POST /api/request` files
+ * the "Send a request" form as an issue on the private GitHub repository.
+ * Authentication lives in auth.ts.
  *
  * wrangler.jsonc routes only /api/* here first (`run_worker_first`); every
  * page, script and dataset file is a static asset served without running this
@@ -26,38 +41,18 @@ import {
  * echoed in a response or a log, and no address is logged.
  */
 
-/** A Workers rate limit binding (`ratelimits` in wrangler.jsonc). */
-export interface RateLimiter {
-  limit(options: { key: string }): Promise<{ success: boolean }>;
-}
-
-export interface Env {
+export interface Env extends AuthEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** Per sender, keyed on CF-Connecting-IP. */
-  REQUEST_LIMIT_PER_IP: RateLimiter;
-  /** For the whole site, whoever sends. */
-  REQUEST_LIMIT_GLOBAL: RateLimiter;
-  /** The site's origin; the only Origin a request may come from. */
-  SITE_ORIGIN?: string;
   /** owner/repo the issues are filed on. */
   GITHUB_REPO?: string;
   /** Secret: a fine-grained token with Issues read/write on GITHUB_REPO only. */
   GITHUB_ACCESS_TOKEN?: string;
-  /** Secret: the Turnstile widget's secret key. */
-  TURNSTILE_SECRET?: string;
-  /**
-   * "true" only under `wrangler dev`: also accepts http://localhost origins,
-   * honours GITHUB_API_BASE, and takes Turnstile's test keys' canned answers.
-   */
-  LOCAL_DEV?: string;
   /** A stand-in for api.github.com, for local runs. Ignored unless LOCAL_DEV. */
   GITHUB_API_BASE?: string;
 }
 
-export const DEFAULT_SITE_ORIGIN = "https://gtnhplanretro.tfaluc.com";
 export const DEFAULT_GITHUB_REPO = "ZephyrTFA/gtnh-planner-retro";
 const GITHUB_API = "https://api.github.com";
-export const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /**
  * The largest body the form can honestly send is about 19 KB: 5,000 characters
@@ -68,17 +63,6 @@ export const MAX_BODY_BYTES = 24 * 1024;
 
 /** Issues carry this label and `kind:<kind>`. The labels must exist: the token cannot create them. */
 export const FROM_SITE_LABEL = "from-site";
-
-/**
- * Turnstile's published test secrets. They only accept the dummy token any
- * page can mint, and siteverify answers them with a canned hostname and
- * action, so those two checks are skipped for them, and only under LOCAL_DEV.
- */
-const TURNSTILE_TEST_SECRETS = new Set([
-  "1x0000000000000000000000000000000AA",
-  "2x0000000000000000000000000000000AA",
-  "3x0000000000000000000000000000000AA",
-]);
 
 const STATUS: Record<RequestErrorCode, number> = {
   "not-found": 404,
@@ -95,22 +79,6 @@ const STATUS: Record<RequestErrorCode, number> = {
   "send-failed": 502,
 };
 
-/**
- * The site's own security headers (tools/security-headers.mjs) do not reach
- * Worker responses, so API answers carry their own: never cached, never
- * sniffed into something renderable, never framed.
- */
-const API_HEADERS: Record<string, string> = {
-  "Content-Type": "application/json; charset=utf-8",
-  "Cache-Control": "no-store",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Cross-Origin-Opener-Policy": "same-origin",
-  "Cross-Origin-Resource-Policy": "same-origin",
-  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-};
-
 function answer(body: { ok: true } | { ok: false; error: RequestErrorCode }, extra?: Record<string, string>): Response {
   const status = body.ok ? 200 : STATUS[body.error];
   return new Response(JSON.stringify(body), { status, headers: { ...API_HEADERS, ...extra } });
@@ -120,6 +88,9 @@ const refuse = (error: RequestErrorCode, extra?: Record<string, string>) => answ
 
 export async function handle(request: Request, env: Env, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const { pathname } = new URL(request.url);
+  if (isAuthPath(pathname)) {
+    return handleAuth(request, env, fetchImpl);
+  }
   if (pathname !== REQUEST_API_PATH) {
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       return refuse("not-found");
@@ -172,6 +143,7 @@ export async function handle(request: Request, env: Env, fetchImpl: typeof fetch
       token: parsed.data.turnstileToken,
       ip,
       hostname: new URL(origin).hostname,
+      action: TURNSTILE_ACTION,
       acceptTestAnswers: localDev && TURNSTILE_TEST_SECRETS.has(env.TURNSTILE_SECRET),
     },
     fetchImpl,
@@ -193,94 +165,6 @@ export async function handle(request: Request, env: Env, fetchImpl: typeof fetch
     fetchImpl,
   );
   return sent ? answer({ ok: true }) : refuse("send-failed");
-}
-
-/** The site itself, or (local runs only) a page on localhost. */
-export function originAllowed(origin: string, siteOrigin: string, localDev: boolean): boolean {
-  if (origin === siteOrigin.replace(/\/+$/, "")) {
-    return true;
-  }
-  return localDev && /^http:\/\/localhost(?::\d{1,5})?$/.test(origin);
-}
-
-/** `application/json`, with at most a UTF-8 charset. */
-function isJson(contentType: string | null): boolean {
-  if (!contentType) {
-    return false;
-  }
-  const [type, ...params] = contentType.split(";").map((part) => part.trim().toLowerCase());
-  return type === "application/json" && params.every((p) => p === "" || p === "charset=utf-8");
-}
-
-/**
- * The body, stopping at `max` bytes. Content-Length is only a quick early
- * refusal: a chunked body has none and a lying one is caught by the count.
- */
-export async function readCapped(request: Request, max: number): Promise<Uint8Array | "too-large"> {
-  const declared = request.headers.get("Content-Length");
-  if (declared && /^\d+$/.test(declared) && Number(declared) > max) {
-    return "too-large";
-  }
-  if (!request.body) {
-    return new Uint8Array();
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel().catch(() => undefined);
-      return "too-large";
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return bytes;
-}
-
-/**
- * Siteverify: the token must be fresh and unspent, and minted on this site's
- * hostname by the form's own widget action, so a token from someone else's
- * page with our (public) site key is refused.
- */
-export async function verifyTurnstile(
-  check: { secret: string; token: string; ip: string; hostname: string; acceptTestAnswers: boolean },
-  fetchImpl: typeof fetch,
-): Promise<"passed" | "failed" | "unavailable"> {
-  let outcome: { success?: unknown; hostname?: unknown; action?: unknown };
-  try {
-    const response = await fetchImpl(SITEVERIFY_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ secret: check.secret, response: check.token, ...(check.ip ? { remoteip: check.ip } : {}) }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      console.error(`request: siteverify answered ${response.status}`);
-      return "unavailable";
-    }
-    outcome = (await response.json()) as typeof outcome;
-  } catch {
-    console.error("request: siteverify could not be reached");
-    return "unavailable";
-  }
-  if (outcome.success !== true) {
-    return "failed";
-  }
-  if (check.acceptTestAnswers) {
-    return "passed";
-  }
-  return outcome.hostname === check.hostname && outcome.action === TURNSTILE_ACTION ? "passed" : "failed";
 }
 
 /**

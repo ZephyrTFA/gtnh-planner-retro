@@ -1,10 +1,12 @@
-# Request Worker (worker/index.ts, worker/request.ts)
+# Request and auth Worker (worker/index.ts, worker/request.ts, worker/auth.ts)
 
-The site's only server code. `index.ts` is the entry and exports the handler only (the
-runtime refuses a main module with any other named export); the logic is `request.ts`. `POST /api/request` takes the Help menu's "Send a request"
+The site's server code. `index.ts` is the entry and exports the handler only (the
+runtime refuses a main module with any other named export). `POST /api/request` takes the Help menu's "Send a request"
 form (`src/components/RequestDialog.tsx`) and files it as an issue on the private
 repository. The schema both ends share is `src/lib/requests/request-schema.ts`.
-Tests: `worker/request.test.ts`, `src/components/RequestDialog.test.tsx`,
+The D1-backed authentication routes are in `auth.ts`, with their schema in
+`src/lib/requests/auth-schema.ts` and migration in `migrations/0001_auth.sql`.
+Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `src/components/RequestDialog.test.tsx`,
 `tools/security-headers.test.mjs`.
 
 ## Only /api/* runs code
@@ -16,8 +18,8 @@ Tests: `worker/request.test.ts`, `src/components/RequestDialog.test.tsx`,
   missing file fetched by script) may still reach the script; `wrangler dev` serves those
   from the 404 page without running it. Either way the script hands anything outside
   /api/* straight back to `env.ASSETS`; keep that branch free of work.
-- Under /api/* only `POST /api/request` does anything; other paths answer 404, other
-  methods 405, without touching GitHub.
+- Under /api/* only `POST /api/request` and the `/api/auth/*` routes do anything; other paths
+  answer 404, other methods 405, without touching GitHub or D1.
 
 ## Checks, cheapest first
 
@@ -27,6 +29,11 @@ the schema, the per-address rate limit, Turnstile siteverify (success,
 `hostname` = the origin's, `action` = `send-request`), the site-wide rate limit (after the
 bot check, so junk with bad tokens cannot spend real players' allowance), and only then GitHub. Turnstile
 and GitHub are never called for a request that fails an earlier check.
+
+Registration and login use the same Origin, JSON, body-cap, schema, per-address, Turnstile, and
+site-wide checks, with `register` and `login` as their respective Turnstile actions. Logout and
+`GET /api/auth/me` use the session cookie and the per-address limit. D1 failures return 503
+without exposing database details.
 
 ## The issue
 
@@ -50,9 +57,11 @@ and GitHub are never called for a request that fails an earlier check.
   `.env.production` is local and `.env.example` names the variables.
 - Vars in `wrangler.jsonc`: `SITE_ORIGIN`, `GITHUB_REPO`. The Turnstile widget's allowed
   hostnames must include the site's.
-- D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. The request
-  Worker does not use it yet. The maintainer's untracked `cloudflare-deploy.env` stores a scoped
-  D1 read/write token as `D1_KEY`; use it as `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
+- D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. The auth
+  routes use it for users and sessions; plan storage is a later phase. Apply migrations with
+  `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
+  `cloudflare-deploy.env` stores a scoped D1 read/write token as `D1_KEY`; use it as
+  `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
 - Labels to create on the repository first (the token cannot): `from-site`, `kind:bug`,
   `kind:feature`, `kind:recipe-data`, `kind:other`.
 - Rate limits are the `ratelimits` bindings (3 a minute per address, 20 a minute for the

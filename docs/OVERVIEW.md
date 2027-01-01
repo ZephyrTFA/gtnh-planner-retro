@@ -8,8 +8,9 @@ document is the map those areas sit on, not the rules.
 
 One Next.js app in `output: "export"` mode (`next.config.ts`): `npm run build` writes a folder
 of static files in `out/`. The only code that runs on a server is one Cloudflare Worker for the
-request form (`worker/`, and only for `/api/*`). The Worker also has a provisioned D1 database
-binding (`DB` in `wrangler.jsonc`) for future storage; no current route uses it. Everything else,
+request form and authentication (`worker/`, and only for `/api/*`). The Worker also has a provisioned D1 database
+binding (`DB` in `wrangler.jsonc`), used by the authentication routes in `worker/auth.ts`; plan
+storage and short IDs are a later phase. Everything else,
 recipe search, the LP solve, wire routing, auto-arrange, runs in the visitor's browser, in four
 esbuild-bundled Web Workers (`tools/build-workers.mjs`, started through `src/lib/worker-url.ts`):
 `dataset`, `solve-books`, `grid-route`, `arrange`.

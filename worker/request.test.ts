@@ -32,6 +32,7 @@ function makeEnv(overrides: Partial<Env> = {}) {
   const global = limiter(20);
   const assets = { fetch: vi.fn(async () => new Response("asset", { status: 200 })) };
   const env: Env = {
+    DB: {} as Env["DB"],
     ASSETS: assets,
     REQUEST_LIMIT_PER_IP: perIp,
     REQUEST_LIMIT_GLOBAL: global,
