@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.12.0",
+    date: "2027-01-01",
+    headline: "Adds hosted plan history",
+    notes: [
+      "Signed-in plans can open earlier revisions as new designs.",
+    ],
+  },
+  {
     version: "1.11.2",
     date: "2027-01-01",
     headline: "Fixes account creation",

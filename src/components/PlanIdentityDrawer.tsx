@@ -3,6 +3,7 @@
 import {
   ArrowBigUp,
   Check,
+  History,
   Link2,
   Pencil,
   LoaderCircle,
@@ -28,6 +29,7 @@ import { useCommunityAuthStore } from "@/store/community-auth-store";
 import { useDesignStore } from "@/store/design-store";
 import { useFactoryStore } from "@/store/factory-store";
 import { SharePlanDialog } from "@/components/community/SharePlanDialog";
+import { HostedPlanHistoryDialog } from "@/components/HostedPlanHistoryDialog";
 import { ScreenshotButton } from "@/components/export/ScreenshotButton";
 import { CopyPlanButton } from "@/components/export/CopyPlanButton";
 import { EntryIconSlot, IconPicker, iconSuggestionsFromStats } from "@/components/IconPicker";
@@ -113,6 +115,7 @@ export function PlanIdentityDrawer() {
   // The unlinked plan's way onto the network, right where its face is. Once
   // linked, the strip carries its own Share in the same rightmost spot.
   const [isSharing, setSharing] = useState(false);
+  const [isHistoryOpen, setHistoryOpen] = useState(false);
   const hostedUser = useCommunityAuthStore((state) => state.user);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
 
@@ -182,6 +185,18 @@ export function PlanIdentityDrawer() {
             <span>{t("Share")}</span>
           </button>
         )}
+        {HOSTED_PLANS_ENABLED && hostedUser && activeDesignId ? (
+          <button
+            type="button"
+            onClick={() => setHistoryOpen(true)}
+            title={t("History")}
+            aria-label={t("History")}
+            data-hosted-history
+            className={BAR_BUTTON}
+          >
+            <History className="h-3 w-3" />
+          </button>
+        ) : null}
         {HOSTED_PLANS_ENABLED ? (
           <button
             type="button"
@@ -206,6 +221,13 @@ export function PlanIdentityDrawer() {
         <CopyPlanButton />
       </div>
       {isSharing ? <SharePlanDialog onClose={() => setSharing(false)} /> : null}
+      {isHistoryOpen && hostedUser && activeDesignId ? (
+        <HostedPlanHistoryDialog
+          key={activeDesignId}
+          planId={activeDesignId}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
 
       {isOpen ? (
         <div className="plan-summary-details grid gap-2 border-t border-line p-3">

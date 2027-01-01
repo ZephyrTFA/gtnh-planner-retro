@@ -8,6 +8,7 @@ import {
   PLAN_SHORT_ID_LENGTH,
   planWriteSchema,
   type HostedPlanMeta,
+  type HostedPlanRevisionMeta,
   type PlanWriteBody,
 } from "../src/lib/requests/plan-schema";
 import { checkOrigin, fail, getSessionUser, methodNotAllowed, type SessionUserRow } from "./auth";
@@ -39,6 +40,13 @@ export interface PlanRow {
   deleted_at: number | null;
 }
 
+interface RevisionRow {
+  plan_id: string;
+  revision: number;
+  object_key: string;
+  created_at: number;
+}
+
 export function isPlanPath(pathname: string): boolean {
   return pathname === "/api/plans" || pathname.startsWith("/api/plans/");
 }
@@ -61,6 +69,22 @@ export async function handlePlans(request: Request, env: PlanEnv): Promise<Respo
       return methodNotAllowed("GET");
     }
     return getSharedPlan(request, env, shared[1]!);
+  }
+
+  const revisions = pathname.match(/^\/api\/plans\/([^/]+)\/revisions$/);
+  if (revisions && PLAN_ID.test(revisions[1]!)) {
+    if (request.method !== "GET") {
+      return methodNotAllowed("GET");
+    }
+    return listPlanRevisions(request, env, revisions[1]!);
+  }
+
+  const revision = pathname.match(/^\/api\/plans\/([^/]+)\/revisions\/([1-9]\d{0,6})$/);
+  if (revision && PLAN_ID.test(revision[1]!)) {
+    if (request.method !== "GET") {
+      return methodNotAllowed("GET");
+    }
+    return getPlanRevision(request, env, revision[1]!, Number(revision[2]));
   }
 
   const item = pathname.match(/^\/api\/plans\/([^/]+)$/);
@@ -174,15 +198,23 @@ function meta(row: PlanRow): HostedPlanMeta {
 }
 
 export async function readProject(env: PlanEnv, row: PlanRow): Promise<FactoryProject | null> {
-  const revision = await env.DB.prepare(
+  return readRevisionProject(env, row.id, row.current_revision);
+}
+
+async function readRevisionProject(
+  env: PlanEnv,
+  planId: string,
+  revision: number,
+): Promise<FactoryProject | null> {
+  const revisionRow = await env.DB.prepare(
     "SELECT object_key FROM plan_revisions WHERE plan_id = ? AND revision = ?",
   )
-    .bind(row.id, row.current_revision)
+    .bind(planId, revision)
     .first<{ object_key: string }>();
-  if (!revision) {
+  if (!revisionRow) {
     return null;
   }
-  const object = await env.PLANS.get(revision.object_key);
+  const object = await env.PLANS.get(revisionRow.object_key);
   if (!object) {
     return null;
   }
@@ -267,6 +299,88 @@ async function getSharedPlan(request: Request, env: PlanEnv, shortId: string): P
     }
     const project = await readProject(env, row);
     return project ? apiResponse({ ok: true, plan: meta(row), project }) : fail("not-found");
+  } catch {
+    return storageError();
+  }
+}
+
+async function revisionPlanRow(
+  request: Request,
+  env: PlanEnv,
+  id: string,
+): Promise<{ row: PlanRow } | Response> {
+  const origin = checkOrigin(request, env);
+  if (origin instanceof Response) {
+    return origin;
+  }
+  const limitFailure = await checkLimits(request, env);
+  if (limitFailure) {
+    return limitFailure;
+  }
+  const auth = await requireUser(request, env);
+  if (auth instanceof Response) {
+    return auth;
+  }
+  try {
+    const row = await env.DB.prepare(
+      "SELECT id, owner_id, short_id, name, current_revision, created_at, updated_at, deleted_at FROM plans WHERE id = ? AND owner_id = ? AND deleted_at IS NULL",
+    )
+      .bind(id, auth.user.id)
+      .first<PlanRow>();
+    return row ? { row } : fail("not-found");
+  } catch {
+    return storageError();
+  }
+}
+
+async function listPlanRevisions(request: Request, env: PlanEnv, id: string): Promise<Response> {
+  const access = await revisionPlanRow(request, env, id);
+  if (access instanceof Response) {
+    return access;
+  }
+  try {
+    const result = await env.DB.prepare(
+      "SELECT plan_id, revision, object_key, created_at FROM plan_revisions WHERE plan_id = ? ORDER BY revision DESC LIMIT 500",
+    )
+      .bind(access.row.id)
+      .all<RevisionRow>();
+    const revisions: HostedPlanRevisionMeta[] = result.results.map((row) => ({
+      revision: row.revision,
+      createdAt: iso(row.created_at),
+    }));
+    return apiResponse({ ok: true, revisions });
+  } catch {
+    return storageError();
+  }
+}
+
+async function getPlanRevision(
+  request: Request,
+  env: PlanEnv,
+  id: string,
+  revision: number,
+): Promise<Response> {
+  const access = await revisionPlanRow(request, env, id);
+  if (access instanceof Response) {
+    return access;
+  }
+  try {
+    const revisionRow = await env.DB.prepare(
+      "SELECT plan_id, revision, object_key, created_at FROM plan_revisions WHERE plan_id = ? AND revision = ?",
+    )
+      .bind(access.row.id, revision)
+      .first<RevisionRow>();
+    if (!revisionRow) {
+      return fail("not-found");
+    }
+    const project = await readRevisionProject(env, access.row.id, revision);
+    return project
+      ? apiResponse({
+          ok: true,
+          revision: { revision: revisionRow.revision, createdAt: iso(revisionRow.created_at) },
+          project,
+        })
+      : fail("not-found");
   } catch {
     return storageError();
   }

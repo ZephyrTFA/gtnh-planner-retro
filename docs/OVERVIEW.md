@@ -12,8 +12,8 @@ request form, authentication, hosted plans and library sync (`worker/`, and only
 provisioned D1 (`DB`) and R2 (`PLANS`) bindings. Authentication uses D1 for users and sessions;
 `worker/plans.ts` uses D1 for plan metadata, revisions and short IDs, and R2 for plan JSON.
 `worker/library.ts` exposes the library contract over those same plan rows and revisions. The
-static client keeps its plan of record in IndexedDB, while its Save action, library sync and `?plan=`
-arrival loader use that hosted API. Everything else,
+static client keeps its plan of record in IndexedDB, while its Save action, library sync, revision
+history and `?plan=` arrival loader use that hosted API. Everything else,
 recipe search, the LP solve, wire routing, auto-arrange, runs in the visitor's browser, in four
 esbuild-bundled Web Workers (`tools/build-workers.mjs`, started through `src/lib/worker-url.ts`):
 `dataset`, `solve-books`, `grid-route`, `arrange`.
@@ -143,8 +143,8 @@ The part with real concurrency in it is two tabs sharing one library. Each tab r
 stored version its canvas came from, saves go through a compare-and-write in one IndexedDB
 transaction, a background tab never echoes a recipe refresh back, and a stale tab holding its own
 edits saves them as "name (conflict copy)" instead of losing anything. Every arriving plan
-(import, paste, `#p=gtnh1.<deflate-raw base64url>` link, community copy) opens as a new design;
-nothing overwrites the open one.
+(import, paste, `#p=gtnh1.<deflate-raw base64url>` link, community copy, hosted revision) opens as a
+new design; nothing overwrites the open one.
 
 Supabase community features are dormant while `ONLINE_FEATURES` is false (`src/lib/site.ts`), so
 posted setups are off. The separate hosted account and library sync use the Worker API; plans still

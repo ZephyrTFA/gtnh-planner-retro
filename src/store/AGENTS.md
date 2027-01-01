@@ -69,7 +69,9 @@ The browser's plan of record remains IndexedDB. With hosted accounts enabled, `s
 reconciles it with the Worker's `/api/library` routes; pulled designs appear in the existing Library.
 The plan bar's Save action uses the active design id for create-or-update, and `?plan=<shortId>`
 opens a public copy as a new design. D1 stores ownership, plan metadata, library metadata, folders,
-short IDs and revision rows, while R2 stores each revision's JSON.
+short IDs and revision rows, while R2 stores each revision's JSON. Owner-only revision reads use
+`GET /api/plans/:id/revisions` and `GET /api/plans/:id/revisions/:revision`; opening one follows
+the same new-design rule as every other arriving plan.
 
 ## Account sync (src/lib/library/library-sync.ts)
 

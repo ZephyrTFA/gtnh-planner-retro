@@ -2213,6 +2213,12 @@ const catalog: Catalog = {
   "Turnstile could not load.": "验证加载失败。",
   "Sign in to save plans.": "登录后保存计划。",
   "Could not save plan.": "无法保存计划。",
+  "History": "历史记录",
+  "Revision {count}": "版本 {count}",
+  "Open revision {count}": "打开版本 {count}",
+  "No hosted history.": "云端没有历史记录。",
+  "Could not load history.": "无法加载历史记录。",
+  "Could not open revision.": "无法打开版本。",
 };
 
 export default catalog;

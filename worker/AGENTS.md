@@ -45,7 +45,9 @@ becomes `username-taken`.
 Plan writes require the session cookie and validate the complete factory-project schema before
 writing. D1 stores ownership, metadata, short IDs and revision rows; R2 stores each revision's
 JSON under `plans/<plan-id>/<revision>`. `GET /api/plans/shared/<short-id>` is public, while the
-other plan routes require their owner's session. Deletes are soft deletes.
+other plan routes require their owner's session. Deletes are soft deletes. Owner-only revision
+reads are `GET /api/plans/:id/revisions` (the latest 500 metadata rows) and
+`GET /api/plans/:id/revisions/:revision` (the validated R2 project).
 
 Library routes use the same plan rows and R2 revisions. `library_design_meta` stores icon, folder,
 closed, favorite, order and community-link metadata; `library_folders` stores collections. The

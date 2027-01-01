@@ -2213,6 +2213,12 @@ const catalog: Catalog = {
   "Turnstile could not load.": "Не удалось загрузить проверку.",
   "Sign in to save plans.": "Войдите, чтобы сохранить планы.",
   "Could not save plan.": "Не удалось сохранить план.",
+  "History": "История",
+  "Revision {count}": "Ревизия {count}",
+  "Open revision {count}": "Открыть ревизию {count}",
+  "No hosted history.": "В облаке нет истории.",
+  "Could not load history.": "Не удалось загрузить историю.",
+  "Could not open revision.": "Не удалось открыть ревизию.",
 };
 
 export default catalog;

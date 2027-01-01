@@ -1,10 +1,15 @@
 "use client";
 
 import type { FactoryProject } from "@/lib/model/types";
-import type { HostedPlanMeta } from "@/lib/requests/plan-schema";
+import type { HostedPlanMeta, HostedPlanRevisionMeta } from "@/lib/requests/plan-schema";
 
 export interface HostedPlanPayload {
   plan: HostedPlanMeta;
+  project: FactoryProject;
+}
+
+export interface HostedPlanRevisionPayload {
+  revision: HostedPlanRevisionMeta;
   project: FactoryProject;
 }
 
@@ -81,6 +86,29 @@ export async function getSharedHostedPlan(shortId: string): Promise<HostedPlanPa
     response,
   );
   return { plan: body.plan, project: body.project };
+}
+
+export async function listHostedPlanRevisions(id: string): Promise<HostedPlanRevisionMeta[]> {
+  const response = await fetch(`/api/plans/${encodeURIComponent(id)}/revisions`, {
+    cache: "no-store",
+  });
+  const body = await parseJsonOrThrow<{ ok: true; revisions: HostedPlanRevisionMeta[] }>(response);
+  return body.revisions;
+}
+
+export async function getHostedPlanRevision(
+  id: string,
+  revision: number,
+): Promise<HostedPlanRevisionPayload> {
+  const response = await fetch(`/api/plans/${encodeURIComponent(id)}/revisions/${revision}`, {
+    cache: "no-store",
+  });
+  const body = await parseJsonOrThrow<{
+    ok: true;
+    revision: HostedPlanRevisionMeta;
+    project: FactoryProject;
+  }>(response);
+  return { revision: body.revision, project: body.project };
 }
 
 export async function deleteHostedPlan(id: string): Promise<void> {

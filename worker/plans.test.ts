@@ -84,6 +84,15 @@ class FakeD1 implements D1Database {
         });
         return undefined;
       }
+      if (
+        query.startsWith("SELECT plan_id, revision, object_key, created_at FROM plan_revisions")
+      ) {
+        const rows = [...this.revisions.values()].filter((row) => row.plan_id === values[0]);
+        if (query.includes("AND revision")) {
+          return rows.find((row) => row.revision === Number(values[1])) ?? null;
+        }
+        return rows.sort((a, b) => b.revision - a.revision);
+      }
       if (query.startsWith("SELECT object_key FROM plan_revisions")) {
         return (
           [...this.revisions.values()].find(
@@ -287,6 +296,54 @@ describe("hosted plans", () => {
     expect((await handlePlans(request(`/api/plans/shared/${shortId}`, "GET"), env)).status).toBe(
       404,
     );
+  });
+
+  it("lists and reads owned revisions", async () => {
+    const { env, db } = makeEnv();
+    const cookie = await seedSession(db);
+    const id = "22222222-2222-4222-8222-222222222222";
+    const created = await handlePlans(
+      request("/api/plans", "POST", { id, name: "First", plan: project }, cookie),
+      env,
+    );
+    expect(created.status).toBe(201);
+    const updated = await handlePlans(
+      request(
+        `/api/plans/${id}`,
+        "PUT",
+        { name: "Second", plan: { ...project, name: "Second" } },
+        cookie,
+      ),
+      env,
+    );
+    expect(updated.status).toBe(200);
+
+    const listed = await handlePlans(
+      request(`/api/plans/${id}/revisions`, "GET", undefined, cookie),
+      env,
+    );
+    expect(listed.status).toBe(200);
+    expect(
+      (await listed.json()).revisions.map((row: { revision: number }) => row.revision),
+    ).toEqual([2, 1]);
+
+    const first = await handlePlans(
+      request(`/api/plans/${id}/revisions/1`, "GET", undefined, cookie),
+      env,
+    );
+    expect(first.status).toBe(200);
+    expect((await first.json()).project.name).toBe("First");
+    const second = await handlePlans(
+      request(`/api/plans/${id}/revisions/2`, "GET", undefined, cookie),
+      env,
+    );
+    expect(second.status).toBe(200);
+    expect((await second.json()).project.name).toBe("Second");
+    expect(
+      (await handlePlans(request(`/api/plans/${id}/revisions/99`, "GET", undefined, cookie), env))
+        .status,
+    ).toBe(404);
+    expect((await handlePlans(request(`/api/plans/${id}/revisions`, "GET"), env)).status).toBe(401);
   });
 
   it("requires a session and rejects invalid plans", async () => {

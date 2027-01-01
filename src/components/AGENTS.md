@@ -115,6 +115,9 @@ The board has its own notes in `flow/AGENTS.md`, the Pool worksheet in `pool/AGE
   does not auto-open it.
 - With hosted accounts enabled, `startLibrarySync` reconciles IndexedDB with `/api/library`.
   Pulled designs appear in the existing Library, and `DesignTabs` shows the sync status.
+- `HostedPlanHistoryDialog` lists the owner's revisions from `/api/plans/:id/revisions`.
+  `openHostedPlanRevision` opens the selected R2 project through `importProjectAsDesign`, so a
+  revision arrives as a NEW design and restores its saved view.
 
 ## Shared UI behaviour
 

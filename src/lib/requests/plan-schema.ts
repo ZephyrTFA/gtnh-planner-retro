@@ -21,3 +21,8 @@ export interface HostedPlanMeta {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface HostedPlanRevisionMeta {
+  revision: number;
+  createdAt: string;
+}
