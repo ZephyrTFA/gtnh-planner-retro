@@ -1623,6 +1623,7 @@ const catalog: Catalog = {
   "Reset card size": "Сбросить размер карточки",
   "Attach to card": "Прикрепить к карточке",
   "Detach from card": "Открепить от карточки",
+  "Master: {master}": "Главная: {master}",
   "Size": "Размер",
   "Smaller": "Мельче",
   "Sound volume": "Громкость звуков",

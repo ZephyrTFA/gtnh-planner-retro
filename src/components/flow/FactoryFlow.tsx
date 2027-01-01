@@ -106,11 +106,14 @@ import {
 import { resolveExportFontCss } from "@/lib/import-export/export-fonts";
 import {
   cropFertilizerLineForNode,
+  getSelectedMachineHandler,
   isRecipeInputConsumed,
   makeResourceKey,
+  resourceDisplayLabel,
   resourceMatchesInput,
 } from "@/lib/model";
 import { getCrossFormCellMatch } from "@/lib/model/resources";
+import { useItemNamesVersion } from "@/lib/item-names";
 import { fetchLitresPerCell } from "@/lib/datasets/cell-ratio";
 import { BoardContextMenu, type BoardMenuTarget } from "./BoardContextMenu";
 import { listPoolCellPairs } from "@/lib/solver/pool-mode";
@@ -1899,6 +1902,7 @@ interface ResolvedResourceHandle {
 
 export function FactoryFlow() {
   const t = useT();
+  const itemNamesVersion = useItemNamesVersion();
   const isReadOnly = useFactoryStore((state) => state.isReadOnly);
   const project = useFactoryStore((state) => state.project);
   const result = useFactoryStore((state) => state.lastResult);
@@ -2075,6 +2079,22 @@ export function FactoryFlow() {
           : card.pocketId;
       return childOf(parentId);
     };
+    const cardsById = new Map<string, FactoryNode | FactoryStorage>();
+    for (const card of [...project.nodes, ...(project.storages ?? [])]) {
+      cardsById.set(card.id, card);
+    }
+    const masterNameFor = (card: { parentId?: string }): string | undefined => {
+      if (!card.parentId) return undefined;
+      const parent = cardsById.get(card.parentId);
+      if (!parent) return undefined;
+      if ("recipeId" in parent) {
+        const recipe = recipesById.get(parent.recipeId);
+        if (!recipe) return parent.recipeId;
+        return getSelectedMachineHandler(recipe, parent).label || recipe.name;
+      }
+      return resourceDisplayLabel({ id: parent.resourceId, displayName: parent.displayName });
+    };
+
     const memberCounts = new Map<string, number>();
     const countMember = (levelId: string | undefined) => {
       if (levelId !== undefined) {
@@ -2144,6 +2164,7 @@ export function FactoryFlow() {
             zIndex: CARD_Z_INDEX,
             data: reuseObjectIdentity(trashNodeDataCache, node.id, {
               projectNode: node,
+              masterName: masterNameFor(node),
             }),
           } satisfies TrashFlowNode;
         }
@@ -2169,6 +2190,7 @@ export function FactoryFlow() {
             projectNode: cropCardWithFertilizerLine(node, recipe, project.edges),
             recipe,
             result: result.nodes[node.id],
+            masterName: masterNameFor(node),
           }),
         } satisfies RecipeFlowNode;
       }),
@@ -2190,6 +2212,7 @@ export function FactoryFlow() {
             data: reuseObjectIdentity(storageNodeDataCache, storage.id, {
               storage,
               result: result.storages[storage.id],
+              masterName: masterNameFor(storage),
             }),
           }) satisfies StorageFlowNode,
       ),
@@ -2244,6 +2267,7 @@ export function FactoryFlow() {
     ];
     return orderWithParents(flowNodes);
   }, [
+    itemNamesVersion,
     activeFlowResourceKey,
     activeNodeBottlenecks,
     hoveredUsageNodeId,

@@ -13,10 +13,12 @@ import { GT_NODE_COLORS } from "./node-colors";
 import { getPaintBrushCursor } from "./paint-cursor";
 import { NodeGlanceIcon } from "./NodeGlance";
 import { CardResizer } from "./CardResizer";
+import { CardAttachmentLabel } from "./CardAttachmentLabel";
 import { BOARD_GRID, TRASH_NODE_HEIGHT, TRASH_NODE_WIDTH } from "@/lib/board-grid";
 
 export interface TrashNodeData extends Record<string, unknown> {
   projectNode: FactoryNode;
+  masterName?: string;
 }
 
 export type TrashFlowNode = Node<TrashNodeData, "trashNode">;
@@ -121,7 +123,7 @@ function TrashCanPixelArt({ width = 64, height = 68 }: { width?: number; height?
 
 function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
   const t = useT();
-  const { projectNode } = data;
+  const { projectNode, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
   const nodeWidth = resizeDraft?.width || projectNode.size?.width || TRASH_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || projectNode.size?.height || TRASH_NODE_HEIGHT;
@@ -174,6 +176,7 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
       ].join(" ")}
       style={paintCursor ? { cursor: paintCursor } : undefined}
     >
+      <CardAttachmentLabel parentId={projectNode.parentId} masterName={masterName} />
       {/* Wires dock anywhere on the card's PERIMETER — the anchor spans the
           whole card, and the router already picks the best side. */}
       <span

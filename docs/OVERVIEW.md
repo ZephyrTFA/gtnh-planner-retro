@@ -113,7 +113,8 @@ menu, makes it a React Flow child so the pair moves together. Dragging it clear 
 detaches it. The prospective parent wears a dashed attachment ring during the drag. A new
 attachment's wire stays visible during the drag and hides when the drop commits it; a detaching
 wire stays hidden until the drop. Wires between attached cards stay in the solver but are hidden
-on the canvas.
+on the canvas. When several cards are candidates, suppliers win before consumers, then unrelated
+cards. An attached card shows a Master tag naming its parent.
 
 The app shell is CSS-`zoom`ed by the interface scale setting, but the board unzooms itself and
 carries the factor through its camera, because React Flow would otherwise measure cards and

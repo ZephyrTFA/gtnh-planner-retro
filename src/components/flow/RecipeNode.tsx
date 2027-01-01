@@ -64,6 +64,7 @@ import { HatchPowerControls, PowerReadout, PowerControlsGuide } from "./HatchPow
 import { carryMachineVoltage, takesHatchInput } from "@/lib/solver/hatch-input";
 import { CardActionsMenu } from "./CardActionsMenu";
 import { CardResizer } from "./CardResizer";
+import { CardAttachmentLabel } from "./CardAttachmentLabel";
 import { getVoltageTierMaxEuT, isVoltageTierName } from "@/lib/model/tiers";
 import { describePowerWorking } from "@/lib/solver/power-working";
 import {
@@ -231,12 +232,13 @@ export interface RecipeNodeData extends Record<string, unknown> {
   projectNode: FactoryNode;
   recipe: Recipe;
   result?: NodeThroughputResult;
+  masterName?: string;
 }
 
 export type RecipeFlowNode = Node<RecipeNodeData, "recipeNode">;
 
 function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEditor }: Pick<NodeProps<RecipeFlowNode>, "data" | "selected"> & { controlsOnly?: boolean; renderEditor?: (controls: ReactNode, picture: ReactNode, settings: ReactNode, tier: ReactNode) => ReactNode }) {
-  const { projectNode, recipe, result } = data;
+  const { projectNode, recipe, result, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
   const nodeWidth = resizeDraft?.width || projectNode.size?.width || RECIPE_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || projectNode.size?.height;
@@ -1379,6 +1381,9 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
         ...(paintCursor ? { cursor: paintCursor } : undefined),
       }}
     >
+      {!controlsOnly ? (
+        <CardAttachmentLabel parentId={projectNode.parentId} masterName={masterName} />
+      ) : null}
       <RenderedRecipeHandles nodeId={projectNode.id} handleIds={renderedHandleIds} />
       {/* The window: the painted card. The 2px frame is an INSET shadow, not
           a border: a border sits outside the content box and would push every

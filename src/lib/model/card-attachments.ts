@@ -139,16 +139,17 @@ export interface CardAttachmentRect {
 }
 
 /**
- * The closest card within `maxGap` of a landed rectangle. A full gap of
+ * The best card within `maxGap` of a landed rectangle. A full gap of
  * `maxGap` is already far enough to detach, so the comparison is strict.
- * The smallest card wins an exact tie, matching the pointer drop's choice.
+ * Priority wins first: suppliers, then consumers, then unrelated cards.
+ * Distance and area break ties within a priority, matching the pointer drop.
  */
 export function nearestAdjacentCard(
   rect: CardAttachmentRect,
-  candidates: ReadonlyArray<{ id: string; rect: CardAttachmentRect }>,
+  candidates: ReadonlyArray<{ id: string; rect: CardAttachmentRect; priority?: number }>,
   maxGap: number,
 ): string | undefined {
-  let best: { id: string; distance: number; area: number } | undefined;
+  let best: { id: string; distance: number; area: number; priority: number } | undefined;
   for (const candidate of candidates) {
     const dx = Math.max(
       candidate.rect.x - (rect.x + rect.width),
@@ -163,15 +164,21 @@ export function nearestAdjacentCard(
     const distance = Math.hypot(dx, dy);
     if (distance >= maxGap) continue;
     const area = candidate.rect.width * candidate.rect.height;
-    if (!best || distance < best.distance || (distance === best.distance && area < best.area)) {
-      best = { id: candidate.id, distance, area };
+    const priority = candidate.priority ?? 2;
+    if (
+      !best ||
+      priority < best.priority ||
+      (priority === best.priority &&
+        (distance < best.distance || (distance === best.distance && area < best.area)))
+    ) {
+      best = { id: candidate.id, distance, area, priority };
     }
   }
   return best?.id;
 }
 
 export interface AttachmentTargetContext {
-  project: Pick<FactoryProject, "nodes" | "storages">;
+  project: Pick<FactoryProject, "nodes" | "storages" | "edges">;
   itemId: string;
   currentParentId?: string;
   landing: string | undefined;
@@ -201,6 +208,12 @@ export function findAttachmentTarget({
   maxGap,
 }: AttachmentTargetContext): string | undefined {
   const cards = new Map(cardsOf(project).map((card) => [card.id, card] as const));
+  const suppliers = new Set<string>();
+  const consumers = new Set<string>();
+  for (const edge of project.edges) {
+    if (edge.target === itemId) suppliers.add(edge.source);
+    if (edge.source === itemId) consumers.add(edge.target);
+  }
   const candidates = [...geometryById.entries()]
     .filter(([id, geometry]) => {
       if (
@@ -216,11 +229,16 @@ export function findAttachmentTarget({
       }
       return true;
     })
-    .map(([id, geometry]) => ({ id, rect: geometry }));
+    .map(([id, geometry]) => ({
+      id,
+      rect: geometry,
+      priority: suppliers.has(id) ? 0 : consumers.has(id) ? 1 : 2,
+    }));
   const pointerTarget = pointer
     ? [...candidates]
         .sort(
           (left, right) =>
+            (left.priority ?? 2) - (right.priority ?? 2) ||
             left.rect.width * left.rect.height - right.rect.width * right.rect.height,
         )
         .find(
@@ -232,7 +250,15 @@ export function findAttachmentTarget({
         )?.id
     : undefined;
   if (rect.width <= 0 || rect.height <= 0) return pointerTarget;
-  return nearestAdjacentCard(rect, candidates, maxGap) ?? pointerTarget;
+  const nearestTarget = nearestAdjacentCard(rect, candidates, maxGap);
+  if (!nearestTarget) return pointerTarget;
+  if (!pointerTarget) return nearestTarget;
+  const priorityById = new Map(
+    candidates.map((candidate) => [candidate.id, candidate.priority ?? 2]),
+  );
+  return (priorityById.get(pointerTarget) ?? 2) < (priorityById.get(nearestTarget) ?? 2)
+    ? pointerTarget
+    : nearestTarget;
 }
 
 /** Attach or detach one card without moving it on screen. */

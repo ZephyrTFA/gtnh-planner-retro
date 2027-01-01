@@ -96,6 +96,84 @@ describe("card attachments", () => {
     expect(nearestAdjacentCard(landed, candidates.slice(0, 2), 20)).toBe("small");
   });
 
+  it("prefers suppliers, then consumers, then unrelated cards", () => {
+    const original = {
+      ...project([
+        node("item", 200, 0),
+        node("supplier", 0, 0),
+        node("consumer", 0, 0),
+        node("other", 300, 0),
+      ]),
+      edges: [
+        {
+          id: "supply",
+          source: "supplier",
+          target: "item",
+          resourceKind: "item" as const,
+          resourceId: "dust",
+        },
+        {
+          id: "consume",
+          source: "item",
+          target: "consumer",
+          resourceKind: "item" as const,
+          resourceId: "dust",
+        },
+      ],
+    };
+    const geometryById = new Map([
+      ["other", { x: 300, y: 0, width: 100, height: 100 }],
+      ["consumer", { x: 0, y: 0, width: 100, height: 100 }],
+      ["supplier", { x: 0, y: 0, width: 100, height: 100 }],
+    ]);
+    const context = {
+      project: original,
+      itemId: "item",
+      landing: undefined,
+      carried: new Set(["item"]),
+      inkIds: new Set<string>(),
+      pocketIdSet: new Set<string>(),
+      ownerOf: () => undefined,
+      geometryById,
+      rect: { x: 200, y: 0, width: 100, height: 100 },
+      maxGap: 200,
+    };
+
+    expect(findAttachmentTarget(context)).toBe("supplier");
+    expect(
+      findAttachmentTarget({
+        ...context,
+        geometryById: new Map([
+          ["other", geometryById.get("other")!],
+          ["consumer", geometryById.get("consumer")!],
+        ]),
+      }),
+    ).toBe("consumer");
+    expect(
+      findAttachmentTarget({
+        ...context,
+        geometryById: new Map([["other", geometryById.get("other")!]]),
+      }),
+    ).toBe("other");
+    expect(
+      findAttachmentTarget({
+        ...context,
+        rect: { x: 0, y: 0, width: 0, height: 0 },
+        pointer: { x: 50, y: 50 },
+      }),
+    ).toBe("supplier");
+    expect(
+      findAttachmentTarget({
+        ...context,
+        geometryById: new Map([
+          ["other", geometryById.get("other")!],
+          ["supplier", geometryById.get("supplier")!],
+        ]),
+        pointer: { x: 50, y: 50 },
+      }),
+    ).toBe("supplier");
+  });
+
   it("uses the landed rectangle for the shared preview and drop target", () => {
     const original = project([node("a", 0, 0), node("b", 500, 0)]);
     const context = {

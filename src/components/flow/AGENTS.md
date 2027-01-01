@@ -45,6 +45,9 @@ The board must stay smooth with 100+ cards on weak PCs.
   it clear detaches it. The prospective parent gets a dashed `attachment-target` ring during the
   drag. A new attachment's wire stays visible during the drag; a detaching wire stays hidden until
   the drop. `attachedEdgeIds` hides their wires without removing them from the solve.
+- Attachment candidates are ranked by the dragged card's wires: suppliers first, consumers second,
+  unrelated cards last. Distance and area break ties within each rank. `CardAttachmentLabel` puts
+  a `Master: ...` tag above an attached card.
 - Port chips: name 9px, two-line clamp (`.flow-port-name` does ONLY the clamp; size and
   weight are utilities on the element so a late stylesheet can't burst the chip). Smaller
   type buys width; reach for it before shrinking the picture.

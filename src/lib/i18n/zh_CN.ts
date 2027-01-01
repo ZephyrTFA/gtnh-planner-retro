@@ -1623,6 +1623,7 @@ const catalog: Catalog = {
   "Reset card size": "重置卡片大小",
   "Attach to card": "附加到卡片",
   "Detach from card": "从卡片上分离",
+  "Master: {master}": "主节点：{master}",
   "Size": "大小",
   "Smaller": "更小",
   "Sound volume": "音量",

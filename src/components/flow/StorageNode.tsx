@@ -43,11 +43,13 @@ import { ratioExportShare } from "@/lib/model/storage-ratios";
 import { getCategoryPresentation } from "@/lib/model/category-presentation";
 import { BOARD_GRID, STORAGE_NODE_WIDTH, STORAGE_NODE_HEIGHT } from "@/lib/board-grid";
 import { CardResizer } from "./CardResizer";
+import { CardAttachmentLabel } from "./CardAttachmentLabel";
 
 
 export interface StorageNodeData extends Record<string, unknown> {
   storage: FactoryStorage;
   result?: StorageThroughputResult;
+  masterName?: string;
 }
 
 export type StorageFlowNode = Node<StorageNodeData, "storageNode">;
@@ -200,7 +202,7 @@ function storageIconPixelSize(
 function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   useItemNamesVersion();
   const t = useT();
-  const { storage, result } = data;
+  const { storage, result, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
   const nodeWidth = resizeDraft?.width || storage.size?.width || STORAGE_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || storage.size?.height || STORAGE_NODE_HEIGHT;
@@ -350,6 +352,7 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
       ].join(" ")}
       style={paintCursor ? { cursor: paintCursor } : undefined}
     >
+      <CardAttachmentLabel parentId={storage.parentId} masterName={masterName} />
       {/* Wires dock anywhere on the card's PERIMETER — the anchors span the
           whole card, and the router already picks the best side. */}
       <span
