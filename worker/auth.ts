@@ -73,8 +73,8 @@ export function methodNotAllowed(allow: string): Response {
   return fail("method-not-allowed", { Allow: allow });
 }
 
-function databaseError(): Response {
-  console.error("auth: database operation failed");
+function databaseError(error?: unknown): Response {
+  console.error("auth: database operation failed", error instanceof Error ? error.message : String(error ?? ""));
   return fail("unavailable");
 }
 
@@ -234,16 +234,26 @@ async function register(credentials: AuthCredentials, env: AuthEnv): Promise<Res
   const session = await makeSession(userId);
   try {
     const passwordHash = await hashPassword(credentials.password);
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
-      ).bind(userId, credentials.username, passwordHash, Date.now()),
-      env.DB.prepare(
+    await env.DB.prepare(
+      "INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)",
+    )
+      .bind(userId, credentials.username, passwordHash, Date.now())
+      .run();
+    try {
+      await env.DB.prepare(
         "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
-      ).bind(session.hash, userId, session.expiresAt, session.createdAt),
-    ]);
+      )
+        .bind(session.hash, userId, session.expiresAt, session.createdAt)
+        .run();
+    } catch (error) {
+      await env.DB.prepare("DELETE FROM users WHERE id = ?")
+        .bind(userId)
+        .run()
+        .catch(() => undefined);
+      throw error;
+    }
   } catch (error) {
-    return isUniqueConstraint(error) ? fail("username-taken") : databaseError();
+    return isUniqueConstraint(error) ? fail("username-taken") : databaseError(error);
   }
   return apiResponse({ ok: true, user: { id: userId, username: credentials.username } }, 200, {
     "Set-Cookie": sessionCookie(session.token, env),
@@ -440,5 +450,5 @@ function fromHex(value: string): Uint8Array | undefined {
 
 function isUniqueConstraint(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /unique|constraint/i.test(message);
+  return /UNIQUE constraint failed/i.test(message);
 }

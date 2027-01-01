@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.11.2",
+    date: "2027-01-01",
+    headline: "Fixes account creation",
+    notes: [
+      "Account registration now saves the user and session reliably.",
+    ],
+  },
+  {
     version: "1.11.1",
     date: "2027-01-01",
     headline: "Fixes library renames during sync",

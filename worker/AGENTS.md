@@ -37,7 +37,10 @@ and GitHub are never called for a request that fails an earlier check.
 Registration and login use the same Origin, JSON, body-cap, schema, per-address, Turnstile, and
 site-wide checks, with `register` and `login` as their respective Turnstile actions. Logout and
 `GET /api/auth/me` use the session cookie and the per-address limit. D1 failures return 503
-without exposing database details.
+without exposing database details. Registration writes the user and session sequentially and removes
+the user if the session insert fails, rather than relying on a D1 batch for the two-table write.
+Database errors are logged with their message; only an actual `UNIQUE constraint failed` error
+becomes `username-taken`.
 
 Plan writes require the session cookie and validate the complete factory-project schema before
 writing. D1 stores ownership, metadata, short IDs and revision rows; R2 stores each revision's

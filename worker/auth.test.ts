@@ -20,6 +20,7 @@ interface SessionRow {
 class FakeD1 implements D1Database {
   users = new Map<string, UserRow>();
   sessions = new Map<string, SessionRow>();
+  failSessionInsert = false;
 
   prepare(query: string): D1Statement {
     let values: unknown[] = [];
@@ -33,6 +34,7 @@ class FakeD1 implements D1Database {
         return undefined;
       }
       if (query.startsWith("INSERT INTO sessions")) {
+        if (this.failSessionInsert) throw new Error("FOREIGN KEY constraint failed");
         const [tokenHash, userId, expiresAt, createdAt] = values as [
           string,
           string,
@@ -52,6 +54,14 @@ class FakeD1 implements D1Database {
       }
       if (query.startsWith("DELETE FROM sessions")) {
         this.sessions.delete(values[0] as string);
+        return undefined;
+      }
+      if (query.startsWith("DELETE FROM users")) {
+        const id = values[0] as string;
+        this.users.delete(id);
+        for (const [hash, session] of this.sessions) {
+          if (session.user_id === id) this.sessions.delete(hash);
+        }
         return undefined;
       }
       if (query.includes("JOIN users")) {
@@ -187,6 +197,19 @@ describe("authentication endpoints", () => {
     expect(loggedOut.status).toBe(200);
     expect(db.sessions.size).toBe(0);
     expect((await handleAuth(getMe(cookie), env)).status).toBe(401);
+  });
+
+  it("rolls back the user when the session insert fails", async () => {
+    const { env, db } = makeEnv();
+    db.failSessionInsert = true;
+    const response = await handleAuth(
+      post("/api/auth/register", credentials),
+      env,
+      network("register"),
+    );
+    expect(response.status).toBe(503);
+    expect(db.users.size).toBe(0);
+    expect(db.sessions.size).toBe(0);
   });
 
   it("logs in with the stored password hash", async () => {
