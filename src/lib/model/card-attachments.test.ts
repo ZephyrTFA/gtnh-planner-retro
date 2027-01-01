@@ -5,6 +5,7 @@ import {
   absoluteCardPosition,
   attachedEdgeIds,
   canAttachCard,
+  findAttachmentTarget,
   nearestAdjacentCard,
   orderWithParents,
   repairCardAttachments,
@@ -93,6 +94,27 @@ describe("card attachments", () => {
     ];
     expect(nearestAdjacentCard(landed, candidates, 20)).toBe("near");
     expect(nearestAdjacentCard(landed, candidates.slice(0, 2), 20)).toBe("small");
+  });
+
+  it("uses the landed rectangle for the shared preview and drop target", () => {
+    const original = project([node("a", 0, 0), node("b", 500, 0)]);
+    const context = {
+      project: original,
+      itemId: "b",
+      landing: undefined,
+      carried: new Set(["b"]),
+      inkIds: new Set<string>(),
+      pocketIdSet: new Set<string>(),
+      ownerOf: () => undefined,
+      geometryById: new Map([
+        ["a", { x: 0, y: 0, width: 380, height: 160 }],
+        ["b", { x: 500, y: 0, width: 380, height: 160 }],
+      ]),
+      rect: { x: 380, y: 0, width: 380, height: 160 },
+      maxGap: 20,
+    };
+    expect(findAttachmentTarget(context)).toBe("a");
+    expect(findAttachmentTarget({ ...context, rect: { ...context.rect, x: 400 } })).toBeUndefined();
   });
 
   it("orders parents before children without reordering independent cards", () => {

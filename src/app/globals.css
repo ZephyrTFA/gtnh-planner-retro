@@ -1154,6 +1154,18 @@ img {
   box-shadow: inset 0 0 0 1px rgb(248 113 113 / 0.35);
 }
 
+/* A node drag marks the card that would become its parent. The dashed ring
+   is a preview only; it never becomes part of the saved plan. */
+.factory-flow-board .react-flow__node.attachment-target::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  z-index: 50;
+  pointer-events: none;
+  border: 2px dashed #22d3ee;
+  box-shadow: 0 0 0 2px rgb(34 211 238 / 0.18), inset 0 0 0 1px rgb(34 211 238 / 0.35);
+}
+
 /* Wiring is a MODE. With a wire out, lines, labels and their tooltips stop
    taking the pointer entirely, so no hover handler fires (cheaper and surer
    than gating each in JS); CSS-only hover effects are switched off below.

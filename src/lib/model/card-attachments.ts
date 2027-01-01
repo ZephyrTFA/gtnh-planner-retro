@@ -101,13 +101,13 @@ export function relativeCardPosition(
  * Whether `parentId` can be the parent of `itemId`: the target must exist, be
  * on the same board, and not be the card itself or one of its descendants.
  */
-export function canAttachCard(
-  project: Pick<FactoryProject, "nodes" | "storages">,
+function canAttachCardWith(
   itemId: string,
   parentId: string,
+  getCard: (id: string) => AttachableCard | undefined,
 ): boolean {
-  const item = cardById(project, itemId);
-  const parent = cardById(project, parentId);
+  const item = getCard(itemId);
+  const parent = getCard(parentId);
   if (!item || !parent || item.id === parent.id || item.pocketId !== parent.pocketId) {
     return false;
   }
@@ -116,11 +116,19 @@ export function canAttachCard(
   while (cursor !== undefined) {
     if (seen.has(cursor)) return false;
     seen.add(cursor);
-    const next = cardById(project, cursor);
+    const next = getCard(cursor);
     if (!next || next.pocketId !== item.pocketId) return false;
     cursor = next.parentId;
   }
   return true;
+}
+
+export function canAttachCard(
+  project: Pick<FactoryProject, "nodes" | "storages">,
+  itemId: string,
+  parentId: string,
+): boolean {
+  return canAttachCardWith(itemId, parentId, (id) => cardById(project, id));
 }
 
 export interface CardAttachmentRect {
@@ -160,6 +168,71 @@ export function nearestAdjacentCard(
     }
   }
   return best?.id;
+}
+
+export interface AttachmentTargetContext {
+  project: Pick<FactoryProject, "nodes" | "storages">;
+  itemId: string;
+  currentParentId?: string;
+  landing: string | undefined;
+  carried: ReadonlySet<string>;
+  inkIds: ReadonlySet<string>;
+  pocketIdSet: ReadonlySet<string>;
+  ownerOf: (id: string) => string | undefined;
+  geometryById: ReadonlyMap<string, CardAttachmentRect>;
+  rect: CardAttachmentRect;
+  pointer?: { x: number; y: number };
+  maxGap: number;
+}
+
+/** Resolve the card a drop would attach to, using the same rule for preview and commit. */
+export function findAttachmentTarget({
+  project,
+  itemId,
+  currentParentId,
+  landing,
+  carried,
+  inkIds,
+  pocketIdSet,
+  ownerOf,
+  geometryById,
+  rect,
+  pointer,
+  maxGap,
+}: AttachmentTargetContext): string | undefined {
+  const cards = new Map(cardsOf(project).map((card) => [card.id, card] as const));
+  const candidates = [...geometryById.entries()]
+    .filter(([id, geometry]) => {
+      if (
+        (carried.has(id) && id !== currentParentId) ||
+        inkIds.has(id) ||
+        pocketIdSet.has(id) ||
+        ownerOf(id) !== landing ||
+        !canAttachCardWith(itemId, id, (id) => cards.get(id)) ||
+        geometry.width <= 0 ||
+        geometry.height <= 0
+      ) {
+        return false;
+      }
+      return true;
+    })
+    .map(([id, geometry]) => ({ id, rect: geometry }));
+  const pointerTarget = pointer
+    ? [...candidates]
+        .sort(
+          (left, right) =>
+            left.rect.width * left.rect.height - right.rect.width * right.rect.height,
+        )
+        .find(
+          ({ rect: candidate }) =>
+            pointer.x >= candidate.x &&
+            pointer.x <= candidate.x + candidate.width &&
+            pointer.y >= candidate.y &&
+            pointer.y <= candidate.y + candidate.height,
+        )?.id
+    : undefined;
+  if (rect.width <= 0 || rect.height <= 0) return pointerTarget;
+  return nearestAdjacentCard(rect, candidates, maxGap) ?? pointerTarget;
 }
 
 /** Attach or detach one card without moving it on screen. */

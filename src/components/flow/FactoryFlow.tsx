@@ -408,7 +408,7 @@ import {
   attachmentDescendantIds,
   canAttachCard,
   detachAllCardAttachments,
-  nearestAdjacentCard,
+  findAttachmentTarget,
   orderWithParents,
 } from "@/lib/model/card-attachments";
 
@@ -2261,6 +2261,7 @@ export function FactoryFlow() {
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<string[]>([]);
   const [isNodeDragging, setNodeDragging] = useState(false);
+  const [attachmentDragTarget, setAttachmentDragTarget] = useState<string>();
   // Pool mode: the wire layers fade out (globals.css, factory-flow-board--pool).
   const poolMode = useFactoryStore((state) => state.project.poolMode === true);
   const worksheet = poolMode;
@@ -2303,6 +2304,10 @@ export function FactoryFlow() {
   // this counter and dismisses it.
   const [selectionHandoffCount, setSelectionHandoffCount] = useState(0);
   const draggingNodeRef = useRef(false);
+  const attachmentDragTargetRef = useRef<string | undefined>(undefined);
+  const attachmentDragPreviewRef = useRef<
+    ((change: NodeChange<BoardFlowNode>) => string | undefined) | undefined
+  >(undefined);
   const draggedResourceRef = useRef<DraggedResourceConnection | undefined>(undefined);
   const lastConnectionPointerRef = useRef<{ x: number; y: number } | undefined>(undefined);
   const connectCompletedRef = useRef(false);
@@ -2944,6 +2949,21 @@ export function FactoryFlow() {
           };
         }
       }
+      const previewAttachment = attachmentDragPreviewRef.current;
+      if (previewAttachment) {
+        let nextTarget: string | undefined;
+        for (const change of changes) {
+          const target = previewAttachment(change);
+          if (target !== undefined) {
+            nextTarget = target;
+            break;
+          }
+        }
+        if (nextTarget !== attachmentDragTargetRef.current) {
+          attachmentDragTargetRef.current = nextTarget;
+          setAttachmentDragTarget(nextTarget);
+        }
+      }
       setFlowNodes((currentNodes) => {
         const next = applyNodeChanges(changes, currentNodes) as BoardFlowNode[];
         // Only when the selection moved. This runs on every frame of a drag, and
@@ -2977,7 +2997,19 @@ export function FactoryFlow() {
     };
     const edgeBundles = getEdgeBundles(project, project.edges, result.edges, ceilingFor);
     const endpointOffsets = getEdgeEndpointOffsets(project);
-    const hiddenAttachmentEdgeIds = attachedEdgeIds(project);
+    const attachedEdgeIdsInProject = attachedEdgeIds(project);
+    const hiddenAttachmentEdgeIds = new Set(attachedEdgeIdsInProject);
+    if (isNodeDragging && attachmentDragTarget) {
+      // An attached wire is hidden at rest, but the wire for the attachment
+      // being previewed stays visible until the drop commits the parent.
+      for (const edge of project.edges) {
+        if (!attachedEdgeIdsInProject.has(edge.id)) continue;
+        const isPreview =
+          (activelyDraggedNodeIds.has(edge.source) && edge.target === attachmentDragTarget) ||
+          (activelyDraggedNodeIds.has(edge.target) && edge.source === attachmentDragTarget);
+        if (isPreview) hiddenAttachmentEdgeIds.delete(edge.id);
+      }
+    }
     // The solver reports storage-bound edges at the producer's full-speed
     // rate on purpose - that is the mechanism that lets drawers absorb
     // surplus. For display we want what actually flows in: the producer's
@@ -3391,10 +3423,12 @@ export function FactoryFlow() {
     );
   }, [
     activeFlowResourceKey,
+    attachmentDragTarget,
     boardView.fixedEdgeWidth,
     anyLineMode,
     speedColorMode,
     layoutVersion,
+    isNodeDragging,
     pocketSummaries,
     pocketView,
     project,
@@ -3459,6 +3493,17 @@ export function FactoryFlow() {
       return node;
     });
   }, [flowNodes, timelapse]);
+  const attachmentTellNodes = useMemo(() => {
+    if (!isNodeDragging || !attachmentDragTarget) return visibleFlowNodes;
+    return visibleFlowNodes.map((node) =>
+      node.id === attachmentDragTarget
+        ? {
+            ...node,
+            className: [node.className, "attachment-target"].filter(Boolean).join(" "),
+          }
+        : node,
+    );
+  }, [visibleFlowNodes, isNodeDragging, attachmentDragTarget]);
   // Revealed edges wear the draw-in flag through a WeakMap keyed on the
   // real edge object, so their flagged copies keep identity across the
   // beats and React Flow does not re-render every standing wire per beat.
@@ -5518,6 +5563,9 @@ export function FactoryFlow() {
     // A drag is about to move geometry; the map under it would be a distraction
     // and the pointer never leaves the node, so nothing else would clear it.
     clearHopMap();
+    attachmentDragTargetRef.current = undefined;
+    attachmentDragPreviewRef.current = undefined;
+    setAttachmentDragTarget(undefined);
     activelyDraggedNodeIds.clear();
     activelyDraggedNodeIds.add(node.id);
     for (const dragged of draggedNodes) {
@@ -5542,10 +5590,17 @@ export function FactoryFlow() {
       const pockets = project.pockets ?? [];
       const held = new Set<string>([node.id, ...draggedNodes.map((entry) => entry.id)]);
       const boardIds = new Set(pockets.map((pocket) => pocket.id));
-      const ownerOf = (id: string): string | undefined =>
-        project.nodes.find((entry) => entry.id === id)?.pocketId ??
-        project.storages?.find((entry) => entry.id === id)?.pocketId ??
-        pockets.find((entry) => entry.id === id)?.parentPocketId;
+      const projectCardById = new Map(
+        [...project.nodes, ...(project.storages ?? [])].map((card) => [card.id, card] as const),
+      );
+      const ownerById = new Map<string, string | undefined>();
+      for (const card of [...project.nodes, ...(project.storages ?? [])]) {
+        ownerById.set(card.id, card.pocketId);
+      }
+      for (const pocket of pockets) {
+        ownerById.set(pocket.id, pocket.parentPocketId);
+      }
+      const ownerOf = (id: string): string | undefined => ownerById.get(id);
       const chainOf = (id: string | undefined): Set<string> => {
         const chain = new Set<string>();
         let cursor = id;
@@ -5617,6 +5672,78 @@ export function FactoryFlow() {
       // a half-crossing as occupied ground and the card clicks in or clicks
       // out — whichever is nearer.
       const openFrames = computeOpenBoardRects(computeBoardLevelView(project).openBoards);
+      const excluded = new Set<string>();
+      for (const id of held) {
+        if (!boardIds.has(id)) continue;
+        excluded.add(id);
+        for (const descendant of collectPocketDescendantIds(pockets, id)) {
+          excluded.add(descendant);
+        }
+      }
+      // The preview uses the same target selector as the drop. It reads the
+      // current drag change, but only the primary card drives the tell.
+      attachmentDragPreviewRef.current = (change) => {
+        if (
+          change.type !== "position" ||
+          change.id !== node.id ||
+          !change.dragging ||
+          !change.position
+        ) {
+          return undefined;
+        }
+        const projectCard = projectCardById.get(change.id);
+        if (!projectCard) return undefined;
+        const geometry = publishedBoardGeometryById.get(change.id);
+        const width = geometry?.width ?? 0;
+        const height = geometry?.height ?? 0;
+        if (width <= 0 || height <= 0) return undefined;
+        const currentNode = flowInstanceRef.current?.getInternalNode(change.id);
+        const parentId = currentNode?.parentId ?? projectCard.parentId;
+        const parentInternal = parentId
+          ? flowInstanceRef.current?.getInternalNode(parentId)
+          : undefined;
+        const parentGeometry = parentId
+          ? publishedBoardGeometryById.get(parentId)
+          : undefined;
+        const parentOrigin = parentInternal?.internals.positionAbsolute ?? parentGeometry;
+        const constraint = dragConstraintsRef.current.get(change.id);
+        const origin = parentOrigin ?? constraint?.origin ?? { x: 0, y: 0 };
+        const absolute = {
+          x: change.position.x + origin.x,
+          y: change.position.y + origin.y,
+        };
+        const landing = pickBoardOwnerFor(
+          openFrames,
+          { ...absolute, width, height },
+          excluded,
+        );
+        const currentOwner = ownerOf(change.id);
+        const attachmentProject: FactoryProject =
+          landing !== currentOwner
+            ? {
+                ...project,
+                nodes: project.nodes.map((card) =>
+                  card.id === change.id ? { ...card, pocketId: landing } : card,
+                ),
+                storages: project.storages?.map((card) =>
+                  card.id === change.id ? { ...card, pocketId: landing } : card,
+                ),
+              }
+            : project;
+        return findAttachmentTarget({
+          project: attachmentProject,
+          itemId: change.id,
+          currentParentId: projectCard.parentId,
+          landing,
+          carried,
+          inkIds,
+          pocketIdSet: boardIds,
+          ownerOf,
+          geometryById: publishedBoardGeometryById,
+          rect: { ...absolute, width, height },
+          maxGap: BOARD_GRID,
+        });
+      };
       const constraints = new Map<
         string,
         {
@@ -5708,21 +5835,17 @@ export function FactoryFlow() {
           }
         }
       }
-      const ownerOf = (id: string): string | undefined => {
-        const projectNode = project.nodes.find((entry) => entry.id === id);
-        if (projectNode) {
-          return projectNode.pocketId;
-        }
-        const storage = project.storages?.find((entry) => entry.id === id);
-        if (storage) {
-          return storage.pocketId;
-        }
-        const annotation = project.annotations?.find((entry) => entry.id === id);
-        if (annotation) {
-          return annotation.pocketId;
-        }
-        return pockets.find((entry) => entry.id === id)?.parentPocketId;
-      };
+      const ownerById = new Map<string, string | undefined>();
+      for (const card of [...project.nodes, ...(project.storages ?? [])]) {
+        ownerById.set(card.id, card.pocketId);
+      }
+      for (const annotation of project.annotations ?? []) {
+        ownerById.set(annotation.id, annotation.pocketId);
+      }
+      for (const pocket of pockets) {
+        ownerById.set(pocket.id, pocket.parentPocketId);
+      }
+      const ownerOf = (id: string): string | undefined => ownerById.get(id);
 
       // Everything that MOVES with this drag: the dragged cards, plus every
       // board they hold and everything living on those boards. None of it
@@ -5870,42 +5993,20 @@ export function FactoryFlow() {
         // can be over a parent while the magnet has already pushed the card
         // flush beside it, and a pointer-only test misses that drop.
         const hasLandedGeometry = width > 0 && height > 0;
-        const attachmentCandidates = [...publishedBoardGeometryById.entries()]
-          .filter(([id, geometry]) => {
-            if (
-              (carried.has(id) && id !== currentParentId) ||
-              inkIds.has(id) ||
-              pocketIdSet.has(id) ||
-              ownerOf(id) !== landing ||
-              !canAttachCard(attachmentProject, entry.id, id) ||
-              geometry.width <= 0 ||
-              geometry.height <= 0
-            ) {
-              return false;
-            }
-            return true;
-          })
-          .map(([id, geometry]) => ({ id, rect: geometry }))
-          .sort(
-            (left, right) =>
-              left.rect.width * left.rect.height - right.rect.width * right.rect.height,
-          );
-        const pointerAttachmentTarget = pointer
-          ? attachmentCandidates.find(
-              ({ rect }) =>
-                pointer.x >= rect.x &&
-                pointer.x <= rect.x + rect.width &&
-                pointer.y >= rect.y &&
-                pointer.y <= rect.y + rect.height,
-            )?.id
-          : undefined;
-        const attachmentTarget = hasLandedGeometry
-          ? (nearestAdjacentCard(
-              { x: free.x, y: free.y, width, height },
-              attachmentCandidates,
-              BOARD_GRID,
-            ) ?? pointerAttachmentTarget)
-          : pointerAttachmentTarget;
+        const attachmentTarget = findAttachmentTarget({
+          project: attachmentProject,
+          itemId: entry.id,
+          currentParentId,
+          landing,
+          carried,
+          inkIds,
+          pocketIdSet,
+          ownerOf,
+          geometryById: publishedBoardGeometryById,
+          rect: { x: free.x, y: free.y, width, height },
+          pointer,
+          maxGap: BOARD_GRID,
+        });
         const currentParentCanStay =
           currentParentId !== undefined &&
           canAttachCard(attachmentProject, entry.id, currentParentId) &&
@@ -5941,6 +6042,9 @@ export function FactoryFlow() {
           : move;
       });
 
+      attachmentDragPreviewRef.current = undefined;
+      attachmentDragTargetRef.current = undefined;
+      setAttachmentDragTarget(undefined);
       // A board's walls never move to swallow a drop that would not fit.
       moveBoardItems(moves);
 
@@ -6320,12 +6424,12 @@ export function FactoryFlow() {
   const checklistCapture = useChecklistBoard(visibleFlowEdges);
   const viewerCapture = useViewerLock(boardRef, isReadOnly);
   const checklistNodes = useMemo(() => {
-    if (isReadOnly && !checklistMode) return visibleFlowNodes.map((node) => ({ ...node, draggable: false, connectable: false }));
-    if (!checklistMode) return visibleFlowNodes;
+    if (isReadOnly && !checklistMode) return attachmentTellNodes.map((node) => ({ ...node, draggable: false, connectable: false }));
+    if (!checklistMode) return attachmentTellNodes;
     const checked = new Set(project.checklist?.cards);
-    return visibleFlowNodes.map((node) => ({ ...node, draggable: false,
+    return attachmentTellNodes.map((node) => ({ ...node, draggable: false,
       className: [node.className, checked.has(node.id) ? "checklist-done" : ""].filter(Boolean).join(" ") }));
-  }, [visibleFlowNodes, checklistMode, project.checklist, isReadOnly]);
+  }, [attachmentTellNodes, checklistMode, project.checklist, isReadOnly]);
   const checklistEdges = useMemo(() => {
     if (!checklistMode) return visibleFlowEdges;
     const checked = new Set(project.checklist?.edges);

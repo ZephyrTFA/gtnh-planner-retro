@@ -61,8 +61,8 @@ Types, Zod schemas, resource keys, recipe rules, and the load funnel
   `machineCount`; Solve / Pool sum its sections' required machines, fractions kept.
 - Card attachment uses `parentId` on a machine or drawer. Its position is relative to that
   parent, just like a board member's position is relative to its frame. `card-attachments.ts`
-  owns cycle repair, coordinate conversion and the rule that attached cards' wires stay in the
-  graph but are hidden on the canvas.
+  owns cycle repair, coordinate conversion, the shared drag-preview/drop target selector and the
+  rule that attached cards' wires stay in the graph but are hidden on the canvas at rest.
 
 ## The load funnel (project-normalize.ts)
 
