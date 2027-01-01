@@ -33,11 +33,14 @@ export const DISCORD_URL = process.env.NEXT_PUBLIC_DISCORD_URL || undefined;
 export const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL || undefined;
 
 /**
- * Accounts, community posts, comments and votes need a server-side API and database.
- * The static client has no Next.js server, and ONLINE_FEATURES keeps those doors shut:
- * no sign-in, no Public setups, no posting. Plans still share as links, which need nothing.
+ * Community posts, comments and votes need the dormant Supabase API. ONLINE_FEATURES keeps
+ * those doors shut. HOSTED_PLANS_ENABLED separately enables the Worker-backed account and
+ * plan API; the static client still has no Next.js server.
  */
 export const ONLINE_FEATURES = false;
+
+/** The Worker-backed account and hosted-plan API, independent of the dormant community hub. */
+export const HOSTED_PLANS_ENABLED = true;
 
 /**
  * The "Send a request" form posts to this deployment's own Worker

@@ -2210,6 +2210,9 @@ const catalog: Catalog = {
   "Drinks {rate} L/s per crop at these settings.": "Пьёт {rate} л/с на каждое растение при этих настройках.",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "Блок удобрений работает на обогащённом удобрении: обычное остановит ферму.",
   "Without an input wire, this input is assumed to have an infinite supply at its optimal rate.": "Без провода входа этот ресурс считается имеющимся в неограниченном количестве по оптимальной скорости.",
+  "Turnstile could not load.": "Не удалось загрузить проверку.",
+  "Sign in to save plans.": "Войдите, чтобы сохранить планы.",
+  "Could not save plan.": "Не удалось сохранить план.",
 };
 
 export default catalog;

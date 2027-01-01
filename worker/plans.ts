@@ -26,7 +26,7 @@ export interface PlanEnv {
 
 const MAX_PLAN_BODY_BYTES = MAX_PLAN_JSON_BYTES + 4096;
 const SHORT_ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PLAN_ID = /^[A-Za-z0-9-]{1,100}$/;
 
 interface PlanRow {
   id: string;
@@ -64,7 +64,7 @@ export async function handlePlans(request: Request, env: PlanEnv): Promise<Respo
   }
 
   const item = pathname.match(/^\/api\/plans\/([^/]+)$/);
-  if (item && UUID.test(item[1]!)) {
+  if (item && PLAN_ID.test(item[1]!)) {
     const id = item[1]!;
     if (request.method === "GET") {
       return getOwnedPlan(request, env, id);
@@ -296,7 +296,7 @@ async function createPlan(request: Request, env: PlanEnv): Promise<Response> {
   const project = namedProject(parsed.project, name);
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const id = crypto.randomUUID();
+    const id = parsed.data.id ?? crypto.randomUUID();
     const shortId = randomShortId();
     let existing: unknown;
     try {
@@ -331,6 +331,9 @@ async function createPlan(request: Request, env: PlanEnv): Promise<Response> {
       await env.PLANS.delete(key).catch(() => undefined);
       if (/UNIQUE constraint failed: plans\.short_id/i.test(String(error))) {
         continue;
+      }
+      if (/UNIQUE constraint failed: plans\.id/i.test(String(error))) {
+        return fail("conflict");
       }
       return storageError();
     }

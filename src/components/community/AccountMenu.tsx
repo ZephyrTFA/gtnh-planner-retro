@@ -5,8 +5,9 @@ import { useDropdownDismiss } from "@/lib/hooks/use-dropdown-dismiss";
 import { ChevronDown, Factory, LogOut, ShieldCheck, User } from "lucide-react";
 import { useRef, useState } from "react";
 import { openLibrary } from "@/lib/library/library-tab";
-import { ONLINE_FEATURES } from "@/lib/site";
+import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
 import { AuthForm, useCommunityUser } from "./auth";
+import { HostedAuthForm } from "./HostedAuthForm";
 import { useT } from "@/lib/i18n";
 
 /**
@@ -14,7 +15,7 @@ import { useT } from "@/lib/i18n";
  * menu when logged in.
  */
 export function AccountMenu() {
-  return ONLINE_FEATURES ? <OnlineAccountMenu /> : null;
+  return ONLINE_FEATURES || HOSTED_PLANS_ENABLED ? <OnlineAccountMenu /> : null;
 }
 
 function OnlineAccountMenu() {
@@ -53,12 +54,21 @@ function OnlineAccountMenu() {
               <p className="mb-3 text-xs text-fg-muted">
                 {t("Just a username and password. Needed to share plans and manage your posts.")}
               </p>
-              <AuthForm
-                onSignedIn={(signedInUser) => {
-                  setUser(signedInUser);
-                  setAuthOpen(false);
-                }}
-              />
+              {HOSTED_PLANS_ENABLED && !ONLINE_FEATURES ? (
+                <HostedAuthForm
+                  onSignedIn={(signedInUser) => {
+                    setUser(signedInUser);
+                    setAuthOpen(false);
+                  }}
+                />
+              ) : (
+                <AuthForm
+                  onSignedIn={(signedInUser) => {
+                    setUser(signedInUser);
+                    setAuthOpen(false);
+                  }}
+                />
+              )}
             </div>
           </div>
         ) : null}

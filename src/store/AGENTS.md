@@ -65,10 +65,10 @@ inherits the open one's pack. Picking a pack never edits a read-only plan.
 
 ## Hosted plan API (worker/plans.ts)
 
-The browser's plan of record remains IndexedDB. The Worker exposes `/api/plans` for the next
-account-sync and UI phase; no current client path calls it yet. D1 stores ownership, metadata,
-short IDs and revision rows, while R2 stores each revision's JSON. Public short links use
-`/?plan=<shortId>` once the client integration lands.
+The browser's plan of record remains IndexedDB. The Worker exposes `/api/plans`; the plan bar's
+Save action uses the active design id for create-or-update, and `?plan=<shortId>` opens a public
+copy as a new design. D1 stores ownership, metadata, short IDs and revision rows, while R2 stores
+each revision's JSON.
 
 ## Account sync (src/lib/library/library-sync.ts)
 

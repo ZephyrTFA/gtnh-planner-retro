@@ -5,6 +5,7 @@ export const PLAN_SHORT_ID_LENGTH = 12;
 
 export const planWriteSchema = z
   .object({
+    id: z.string().regex(/^[A-Za-z0-9-]{1,100}$/).optional(),
     name: z.string().trim().min(1).max(PLAN_NAME_MAX).optional(),
     plan: z.unknown(),
   })

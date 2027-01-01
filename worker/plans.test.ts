@@ -246,12 +246,14 @@ describe("hosted plans", () => {
   it("creates, lists, updates, shares, and deletes a plan", async () => {
     const { env, db, r2 } = makeEnv();
     const cookie = await seedSession(db);
+    const designId = "11111111-1111-4111-8111-111111111111";
     const created = await handlePlans(
-      request("/api/plans", "POST", { name: "My plan", plan: project }, cookie),
+      request("/api/plans", "POST", { id: designId, name: "My plan", plan: project }, cookie),
       env,
     );
     expect(created.status).toBe(201);
     const createdBody = await created.json();
+    expect(createdBody.plan.id).toBe(designId);
     expect(createdBody.plan.shortId).toHaveLength(12);
     expect(createdBody.plan.revision).toBe(1);
     expect(db.plans.size).toBe(1);

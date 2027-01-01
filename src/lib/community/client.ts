@@ -12,8 +12,14 @@ import type {
   CommunityVoteResponse,
   EntryIcon,
 } from "./types";
+import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
 
 const DEVICE_ID_STORAGE_KEY = "gtnh-factory-flow.device-id.v1";
+const USE_HOSTED_AUTH = HOSTED_PLANS_ENABLED && !ONLINE_FEATURES;
+
+function authEndpoint(path: string): string {
+  return `${USE_HOSTED_AUTH ? "/api/auth" : "/api/community/auth"}${path}`;
+}
 
 /** Stable anonymous id for this browser; pairs with the IP hash server-side. */
 export function getDeviceId(): string {
@@ -164,39 +170,55 @@ export async function deleteCommunityPlan(planId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function fetchCurrentUser(): Promise<CommunityUser | undefined> {
-  const response = await fetch("/api/community/auth/me");
+  let response: Response;
+  try {
+    response = await fetch(authEndpoint("/me"), { cache: "no-store" });
+  } catch {
+    return undefined;
+  }
   const body = (await response.json().catch(() => undefined)) as
-    | { user: CommunityUser | null }
+    | { user?: CommunityUser | null }
+    | CommunityUser
     | undefined;
-  return body?.user ?? undefined;
+  if (!body) {
+    return undefined;
+  }
+  if ("username" in body) {
+    return body;
+  }
+  return body.user ?? undefined;
 }
 
 export async function registerCommunityUser(
   username: string,
   password: string,
+  turnstileToken?: string,
 ): Promise<CommunityUser> {
-  const response = await fetch("/api/community/auth/register", {
+  const response = await fetch(authEndpoint("/register"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, ...(turnstileToken ? { turnstileToken } : {}) }),
   });
-  return parseJsonOrThrow<CommunityUser>(response);
+  const body = await parseJsonOrThrow<CommunityUser | { ok: true; user: CommunityUser }>(response);
+  return "user" in body ? body.user : body;
 }
 
 export async function loginCommunityUser(
   username: string,
   password: string,
+  turnstileToken?: string,
 ): Promise<CommunityUser> {
-  const response = await fetch("/api/community/auth/login", {
+  const response = await fetch(authEndpoint("/login"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, ...(turnstileToken ? { turnstileToken } : {}) }),
   });
-  return parseJsonOrThrow<CommunityUser>(response);
+  const body = await parseJsonOrThrow<CommunityUser | { ok: true; user: CommunityUser }>(response);
+  return "user" in body ? body.user : body;
 }
 
 export async function logoutCommunityUser(): Promise<void> {
-  await fetch("/api/community/auth/logout", { method: "POST" });
+  await fetch(authEndpoint("/logout"), { method: "POST" });
 }
 
 /**

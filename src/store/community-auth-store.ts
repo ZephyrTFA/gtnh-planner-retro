@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { fetchCurrentUser, logoutCommunityUser } from "@/lib/community/client";
 import type { CommunityUser } from "@/lib/community/types";
-import { ONLINE_FEATURES } from "@/lib/site";
+import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
 
 /**
  * One session, one store: the planner header, the community header, the share
@@ -27,7 +27,7 @@ export const useCommunityAuthStore = create<CommunityAuthStore>((set, get) => ({
     if (get().hasHydrated || get().isHydrating) {
       return;
     }
-    if (!ONLINE_FEATURES) {
+    if (!ONLINE_FEATURES && !HOSTED_PLANS_ENABLED) {
       // No accounts here: nobody is signed in, and nothing is asked.
       set({ hasHydrated: true });
       return;
@@ -36,6 +36,8 @@ export const useCommunityAuthStore = create<CommunityAuthStore>((set, get) => ({
     set({ isHydrating: true });
     try {
       set({ user: await fetchCurrentUser(), hasHydrated: true });
+    } catch {
+      set({ user: undefined, hasHydrated: true });
     } finally {
       set({ isHydrating: false });
     }

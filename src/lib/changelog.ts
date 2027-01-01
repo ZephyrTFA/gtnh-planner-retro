@@ -43,9 +43,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "1.10.0",
     date: "2027-01-01",
-    headline: "Adds GTNH 2.9.3 and fixes card browsing",
+    headline: "Adds GTNH 2.9.3, card fixes, and hosted plans",
     notes: [
-      "Power cards can show their generators from the recipe menu.",
+      "Power cards can show their generators, and plans can be saved to an account and shared with short links.",
     ],
   },
   {

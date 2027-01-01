@@ -2210,6 +2210,9 @@ const catalog: Catalog = {
   "Drinks {rate} L/s per crop at these settings.": "按这些设置，每株作物喝 {rate} L/s。",
   "A Fertilizer Unit runs on enriched fertilizer: plain Fertilizer stops the farm.": "施肥单元只认浓缩肥料，普通肥料会让农场停摆。",
   "Without an input wire, this input is assumed to have an infinite supply at its optimal rate.": "未接入输入管线时，此输入按最佳速率提供无限供应。",
+  "Turnstile could not load.": "验证加载失败。",
+  "Sign in to save plans.": "登录后保存计划。",
+  "Could not save plan.": "无法保存计划。",
 };
 
 export default catalog;

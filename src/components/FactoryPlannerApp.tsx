@@ -29,6 +29,7 @@ import { recordResourceTrend, resetResourceTrends } from "@/lib/resource-trends"
 import { RIGHT_PANEL_MIN_WIDTH, useWorkspaceView, writeWorkspaceView } from "@/lib/workspace-view";
 import { openCommunityPost } from "@/lib/community/open-post";
 import { openPlanCodeFromAddress } from "@/lib/open-plan-code";
+import { openHostedPlanFromAddress } from "@/lib/hosted-plans/open-short-link";
 import { retryPendingPostFollows } from "@/lib/community/post-follow";
 import { forgetSharedPlanId, readSharedPlanId, syncSharedPlanAddress } from "@/lib/community/shared-link";
 import { useIsCompactViewport } from "@/lib/compact-view";
@@ -54,7 +55,7 @@ import { InspectorPanel } from "./InspectorPanel";
 import { PanelResizeHandle } from "./PanelResizeHandle";
 import { PanelDrawer } from "./PanelDrawer";
 import { RecipeBrowser } from "./RecipeBrowser";
-import { ONLINE_FEATURES } from "@/lib/site";
+import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
 import { useProjectResourceArt } from "@/lib/datasets/use-resource-art";
 
 export function FactoryPlannerApp() {
@@ -175,6 +176,9 @@ export function FactoryPlannerApp() {
       void hydrateDesigns()
         .then(async () => {
           try {
+            if (!ONLINE_FEATURES && HOSTED_PLANS_ENABLED) {
+              await openHostedPlanFromAddress();
+            }
             // Own posts open for editing; everyone else's opens for viewing.
             // Community posts need the community; a static site has none.
             const sharedPlanId = ONLINE_FEATURES ? readSharedPlanId() : undefined;

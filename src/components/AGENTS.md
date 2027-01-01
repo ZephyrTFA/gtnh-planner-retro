@@ -104,6 +104,16 @@ The board has its own notes in `flow/AGENTS.md`, the Pool worksheet in `pool/AGE
 - Item search sends `lang`; the dataset engine adds substring matches on the translated
   names. English search drops non-Latin letters, so such a query uses translated names only.
 
+## Hosted plans
+
+- `HOSTED_PLANS_ENABLED` is independent of `ONLINE_FEATURES`; enabling the Worker-backed account
+  and plan API must not enable the dormant Supabase community hub.
+- The plan bar's Save action uses the active design id. A create conflict falls back to updating
+  that plan, and a successful save copies its `/?plan=<shortId>` link to the clipboard.
+- `src/lib/hosted-plans/open-short-link.ts` captures the arrival parameter at module load,
+  validates the fetched project, opens it as a NEW design, and removes the parameter. Safe mode
+  does not auto-open it.
+
 ## Shared UI behaviour
 
 - Dropdowns dismiss through `useDropdownDismiss`: the mouse fade counts from the nearest

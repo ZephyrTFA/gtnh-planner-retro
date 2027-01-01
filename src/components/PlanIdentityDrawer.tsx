@@ -6,12 +6,20 @@ import {
   Link2,
   Pencil,
   LoaderCircle,
+  Save,
   Share2,
   Unlink,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getCommunityPlan, voteCommunityPlan } from "@/lib/community/client";
-import { ONLINE_FEATURES } from "@/lib/site";
+import { copyToClipboard } from "@/lib/clipboard";
+import {
+  createHostedPlan,
+  hostedPlanLink,
+  HostedPlanRequestError,
+  updateHostedPlan,
+} from "@/lib/hosted-plans/client";
+import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
 import { tPlural, useT } from "@/lib/i18n";
 import { computeCommunityPlanStats } from "@/lib/community/plan-stats";
 import { noteSharedPlanGone, sharedPlanLink } from "@/lib/community/shared-link";
@@ -105,6 +113,30 @@ export function PlanIdentityDrawer() {
   // The unlinked plan's way onto the network, right where its face is. Once
   // linked, the strip carries its own Share in the same rightmost spot.
   const [isSharing, setSharing] = useState(false);
+  const hostedUser = useCommunityAuthStore((state) => state.user);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+
+  const saveHosted = async () => {
+    const designId = activeDesignId;
+    if (!designId || !hostedUser || project.nodes.length === 0) {
+      return;
+    }
+    setSaveState("saving");
+    try {
+      const meta = await createHostedPlan(project, project.name, designId).catch((error: unknown) => {
+        if (error instanceof HostedPlanRequestError && error.status === 409) {
+          return updateHostedPlan(designId, project, project.name);
+        }
+        throw error;
+      });
+      await copyToClipboard(hostedPlanLink(meta.shortId));
+      setSaveState("saved");
+      window.setTimeout(() => setSaveState("idle"), 2000);
+    } catch {
+      setSaveState("failed");
+      window.setTimeout(() => setSaveState("idle"), 3000);
+    }
+  };
 
   return (
     // min-w-0 matters: the board column's grid sizes its one track to its
@@ -150,6 +182,26 @@ export function PlanIdentityDrawer() {
             <span>{t("Share")}</span>
           </button>
         )}
+        {HOSTED_PLANS_ENABLED ? (
+          <button
+            type="button"
+            onClick={() => void saveHosted()}
+            disabled={!activeDesignId || !hostedUser || project.nodes.length === 0 || saveState === "saving"}
+            title={
+              !hostedUser
+                ? t("Sign in to save plans.")
+                : saveState === "failed"
+                  ? t("Could not save plan.")
+                  : t("Save")
+            }
+            aria-label={saveState === "saved" ? t("Saved") : t("Save")}
+            data-hosted-save
+            className="plan-summary-action inline-flex h-6 shrink-0 items-center justify-center gap-1.5 rounded border border-line-strong px-2 text-fg hover:bg-surface-raised disabled:opacity-40"
+          >
+            <Save className="h-3 w-3" />
+            <span>{saveState === "saved" ? t("Saved") : t("Save")}</span>
+          </button>
+        ) : null}
         <ScreenshotButton />
         <CopyPlanButton />
       </div>
