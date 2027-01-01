@@ -311,6 +311,11 @@ async function putLibraryDesign(request: Request, env: LibraryEnv, id: string): 
     if (!row) return storageError();
     const planAt = body.plan !== undefined ? Date.parse(body.planUpdatedAt) : row.updated_at;
     const updatedAt = Date.parse(body.updatedAt);
+    if (body.plan === undefined) {
+      await env.DB.prepare("UPDATE plans SET name = ? WHERE id = ? AND owner_id = ?")
+        .bind(body.name, id, auth.user.id)
+        .run();
+    }
     if (body.plan !== undefined) {
       const timestampUpdate = wasMissing
         ? env.DB.prepare(
@@ -363,7 +368,7 @@ async function deleteLibraryDesign(
   if (auth instanceof Response) return auth;
   try {
     const row = await designRow(env.DB, id, auth.user.id);
-    if (!row) return fail("not-found");
+    if (!row) return apiResponse({ ok: true });
     if (row.deleted_at === null) {
       const now = Date.now();
       await env.DB.batch([
@@ -435,7 +440,7 @@ async function deleteLibraryFolder(
   if (auth instanceof Response) return auth;
   try {
     const row = await folderRow(env.DB, id, auth.user.id);
-    if (!row) return fail("not-found");
+    if (!row) return apiResponse({ ok: true });
     if (row.deleted_at === null) {
       const now = Date.now();
       await env.DB.prepare(

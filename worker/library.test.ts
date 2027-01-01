@@ -160,6 +160,12 @@ class FakeD1 implements D1Database {
         if (row) row.updated_at = updatedAt;
         return undefined;
       }
+      if (query.startsWith("UPDATE plans SET name")) {
+        const [name, id, ownerId] = values as [string, string, string];
+        const row = this.plans.get(id);
+        if (row && row.owner_id === ownerId) row.name = name;
+        return undefined;
+      }
       if (query.startsWith("UPDATE plans SET deleted_at = NULL")) {
         const [id, ownerId] = values as [string, string];
         const row = this.plans.get(id);
@@ -356,12 +362,13 @@ describe("hosted library routes", () => {
       request(
         "/api/library/designs/design-1",
         "PUT",
-        designBody({ updatedAt: T2, plan: undefined }),
+        designBody({ name: "Renamed plan", updatedAt: T2, plan: undefined }),
         cookie,
       ),
       env,
     );
     const body = await response.json();
+    expect(body.design.name).toBe("Renamed plan");
     expect(body.design.updatedAt).toBe(T2);
     expect(body.design.planUpdatedAt).toBe(T1);
     expect(mocks.handlePlans).not.toHaveBeenCalled();
@@ -397,6 +404,17 @@ describe("hosted library routes", () => {
     expect(body.behind).toBe(true);
     expect(body.design.name).toBe("Remote");
     expect(mocks.handlePlans).not.toHaveBeenCalled();
+  });
+
+  it("treats deleting an unknown design as already deleted", async () => {
+    const { db, env } = makeEnv();
+    const cookie = await seedSession(db);
+    const response = await handleLibrary(
+      request("/api/library/designs/not-synced", "DELETE", undefined, cookie),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
   });
 
   it("syncs folders and returns design and folder tombstones", async () => {

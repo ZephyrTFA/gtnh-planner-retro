@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.11.1",
+    date: "2027-01-01",
+    headline: "Fixes library renames during sync",
+    notes: [
+      "Renaming a synced plan now updates its account copy.",
+    ],
+  },
+  {
     version: "1.11.0",
     date: "2027-01-01",
     headline: "Syncs your library across devices",
