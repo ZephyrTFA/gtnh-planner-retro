@@ -79,6 +79,8 @@ The board must stay smooth with 100+ cards on weak PCs.
   picks changes only the label.
 - Electric cards expose an optional EU input rail through `withEuPowerInput`. The store's
   connection matchers use the same effective recipe, so a generator wire is accepted and kept.
+  `isEuWireVoltageCompatible` rejects a higher-tier generator feeding a lower-tier machine and
+  uses summed hatch voltage for multiblock targets.
 
 ## Drawers (StorageNode)
 

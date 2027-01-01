@@ -1,14 +1,24 @@
 import { POWER_EU_RESOURCE } from "@/lib/power/power-recipe";
+import { getPowerSource } from "@/lib/power/registry";
+import type { PowerSelectSetting } from "@/lib/power/types";
 import { applyRecipeInputOverrides } from "@/lib/model/recipe-input-overrides";
 import { applyMachineHandlerToRecipe } from "@/lib/model/recipe-rules";
 import { getChanceMultiplier } from "@/lib/model/resources";
 import {
+  GT_VOLTAGE_TIERS,
+  getVoltageTierForEuT,
+  getVoltageTierIndex,
+  isVoltageTierName,
+} from "@/lib/model/tiers";
+import {
   TICKS_PER_SECOND,
   type FactoryNode,
   type FactoryProject,
+  type MachineTier,
   type NodeThroughputResult,
   type Recipe,
 } from "@/lib/model/types";
+import { getEffectiveVoltageOrdinal, getNodeRunTier, isMultiblockRecipe } from "./power";
 import { getMachineOutputMultiplier, getMachineParallelMultiplier } from "./machine-effects";
 import { getOverclockedRecipeStats, type OverclockedRecipeStats } from "./overclock";
 import { hasCardPowerReport } from "./power-report";
@@ -46,6 +56,81 @@ export function withEuPowerInput<T extends Pick<Recipe, "inputs" | "outputs">>(
     ...recipe,
     inputs: [...recipe.inputs, { ...POWER_EU_RESOURCE, amount, optional: true }],
   };
+}
+
+type EuVoltageTier = Exclude<MachineTier, "DEMO">;
+
+function configuredPowerVoltageTier(recipe: Recipe, node: FactoryNode): EuVoltageTier | undefined {
+  if (!recipe.power) return undefined;
+  const source = getPowerSource(recipe.power.sourceId);
+  if (!source) return undefined;
+  const setting = source.settings.find(
+    (entry): entry is PowerSelectSetting => entry.type === "select" && entry.id === "tier",
+  );
+  const configured = node.machineConfigTiers?.tier;
+  const tier = setting
+    ? configured && setting.options.some((option) => option.key === configured)
+      ? configured
+      : setting.defaultKey
+    : source.unlock;
+  return isVoltageTierName(tier) ? tier : undefined;
+}
+
+function outputVoltageTier(recipe: Recipe): EuVoltageTier | undefined {
+  const output = recipe.outputs.find((entry) => entry.kind === "power" && entry.id === "eu");
+  if (!output || !(output.amount > 0)) return undefined;
+  return getVoltageTierForEuT(output.amount / TICKS_PER_SECOND);
+}
+
+function effectiveVoltageTier(recipe: Recipe, node: FactoryNode): EuVoltageTier {
+  const runTier = getNodeRunTier(recipe, node);
+  if (!isMultiblockRecipe(recipe)) return runTier;
+  const ordinal = getEffectiveVoltageOrdinal(recipe, node, runTier);
+  return GT_VOLTAGE_TIERS[ordinal]?.tier ?? runTier;
+}
+
+function higherVoltageTier(left: EuVoltageTier, right: EuVoltageTier): EuVoltageTier {
+  return getVoltageTierIndex(left) >= getVoltageTierIndex(right) ? left : right;
+}
+
+/** The voltage a generator presents on its EU output. */
+export function getEuSourceVoltageTier(
+  recipe: Recipe,
+  node: FactoryNode,
+): EuVoltageTier | undefined {
+  const effectiveRecipe = applyMachineHandlerToRecipe(recipe, node);
+  const configured = configuredPowerVoltageTier(recipe, node);
+  if (configured) {
+    return isMultiblockRecipe(effectiveRecipe)
+      ? higherVoltageTier(configured, effectiveVoltageTier(effectiveRecipe, node))
+      : configured;
+  }
+  return outputVoltageTier(effectiveRecipe) ?? effectiveVoltageTier(effectiveRecipe, node);
+}
+
+/** The voltage a machine accepts, including the sum of its energy hatches. */
+export function getEuTargetVoltageTier(recipe: Recipe, node: FactoryNode): EuVoltageTier {
+  return effectiveVoltageTier(applyMachineHandlerToRecipe(recipe, node), node);
+}
+
+/**
+ * EU flows downhill in voltage: a lower tier may feed a higher tier machine,
+ * while a higher tier generator cannot feed a lower tier one. Multiblock
+ * targets use summed hatch voltage, so several lower tier hatches can qualify.
+ */
+export function isEuWireVoltageCompatible(
+  project: FactoryProject,
+  sourceNode: FactoryNode | undefined,
+  targetNode: FactoryNode | undefined,
+): boolean {
+  if (!sourceNode || !targetNode) return true;
+  const sourceRecipe = project.recipes.find((recipe) => recipe.id === sourceNode.recipeId);
+  const targetRecipe = project.recipes.find((recipe) => recipe.id === targetNode.recipeId);
+  if (!sourceRecipe || !targetRecipe) return true;
+  const sourceTier = getEuSourceVoltageTier(sourceRecipe, sourceNode);
+  if (!sourceTier) return true;
+  const targetTier = getEuTargetVoltageTier(targetRecipe, targetNode);
+  return getVoltageTierIndex(sourceTier) <= getVoltageTierIndex(targetTier);
 }
 
 const powerNodeCache = new WeakMap<FactoryProject, Map<string, FactoryNode>>();
@@ -107,6 +192,10 @@ export function getEuWireSupplyPerSecond(
     }
     const sourceNode = project.nodes.find((node) => node.id === edge.source);
     if (!sourceNode || sourceNode.enabled === false) {
+      continue;
+    }
+    const targetNode = project.nodes.find((node) => node.id === nodeId);
+    if (targetNode && !isEuWireVoltageCompatible(project, sourceNode, targetNode)) {
       continue;
     }
     const resultFlow = results?.[sourceNode.id]?.outputs["power:eu"];

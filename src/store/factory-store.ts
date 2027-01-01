@@ -67,7 +67,7 @@ import {
   TRASH_ANY_RESOURCE_ID,
 } from "@/lib/model/trash";
 import { optimizeMachineCountsForProject } from "@/lib/solver/machine-count-optimizer";
-import { withEuPowerInput } from "@/lib/solver/eu-power";
+import { isEuWireVoltageCompatible, withEuPowerInput } from "@/lib/solver/eu-power";
 import {
   BOARD_GRID,
   BOARD_WINDOW_DEFAULT_SIZE,
@@ -5822,6 +5822,14 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
     targetNode,
   );
 
+  if (
+    edge.resourceKind === "power" &&
+    edge.resourceId === "eu" &&
+    !isEuWireVoltageCompatible(project, sourceNode, targetNode)
+  ) {
+    return false;
+  }
+
   return (
     effectiveSourceRecipe.outputs.some((output) =>
       resourceMatchesInput({ kind: edge.resourceKind, id: edge.resourceId }, output),
@@ -5857,6 +5865,15 @@ function buildEdgeBetweenNodes(
   const targetRecipe = project.recipes.find((recipe) => recipe.id === targetNode?.recipeId);
 
   if ((!sourceNode && !sourceStorage) || (!targetNode && !targetStorage)) {
+    return undefined;
+  }
+  if (
+    selectedResource?.kind === "power" &&
+    selectedResource.id === "eu" &&
+    sourceNode &&
+    targetNode &&
+    !isEuWireVoltageCompatible(project, sourceNode, targetNode)
+  ) {
     return undefined;
   }
 
@@ -5980,6 +5997,13 @@ function buildEdgeBetweenNodes(
   if (!matchedOutput) {
     return undefined;
   }
+  if (
+    matchedOutput.kind === "power" &&
+    matchedOutput.id === "eu" &&
+    !isEuWireVoltageCompatible(project, sourceNode, targetNode)
+  ) {
+    return undefined;
+  }
 
   return {
     id: createId("edge"),
@@ -6050,7 +6074,13 @@ function buildCompatibleEdgesBetweenNodes(
       const effectiveTargetRecipe = withEuPowerInput(targetRecipe, target.node);
       effectiveSourceRecipe.outputs.forEach((output, outputIndex) => {
         effectiveTargetRecipe.inputs.forEach((input, inputIndex) => {
-          if (!isRecipeInputConsumed(input) || !resourceMatchesInput(output, input)) {
+          if (
+            !isRecipeInputConsumed(input) ||
+            !resourceMatchesInput(output, input) ||
+            (output.kind === "power" &&
+              output.id === "eu" &&
+              !isEuWireVoltageCompatible(project, source.node, target.node))
+          ) {
             return;
           }
 

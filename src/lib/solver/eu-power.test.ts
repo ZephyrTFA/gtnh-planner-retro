@@ -6,6 +6,7 @@ import {
   type Recipe,
 } from "@/lib/model/types";
 import { calculateThroughput } from "./throughput";
+import { getEuWireSupplyPerSecond } from "./eu-power";
 import { useFactoryStore } from "@/store/factory-store";
 
 function machineRecipe(): Recipe {
@@ -176,7 +177,7 @@ describe("EU generator wiring", () => {
       project({
         recipes: [recipe, generatorRecipe("gen", euPerSecond)],
         nodes: [
-          { ...node("machine", "lcr"), overclockTier: "MV", energyHatches: 1 },
+          { ...node("machine", "lcr"), overclockTier: "MV", energyHatches: 2 },
           node("gen", "gen"),
         ],
         storages: [
@@ -231,6 +232,97 @@ describe("EU generator wiring", () => {
           resourceId: "eu",
         }),
       ]),
+    );
+  });
+
+  it("allows lower tier EU into higher tier machines and rejects the reverse", () => {
+    const higherMachine: Recipe = {
+      ...machineRecipe(),
+      id: "higher-machine",
+      minimumTier: "HV",
+      eut: 480,
+    };
+    const recipes = [
+      machineRecipe(),
+      higherMachine,
+      generatorRecipe("lower-gen", 640),
+      generatorRecipe("higher-gen", 10240),
+    ];
+    const nodes: FactoryNode[] = [
+      node("lower-machine", "machine"),
+      { ...node("higher-machine", "higher-machine"), overclockTier: "HV" },
+      node("lower-gen", "lower-gen"),
+      node("higher-gen", "higher-gen"),
+    ];
+    const connection = {
+      kind: "power" as const,
+      id: "eu",
+      displayName: "EU",
+      sourceHandle: "output:power:eu",
+      targetHandle: "input:power:eu",
+    };
+
+    useFactoryStore.getState().setProject(project({ recipes, nodes }));
+    useFactoryStore.getState().connectNodes("lower-gen", "higher-machine", connection);
+    expect(useFactoryStore.getState().project.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "lower-gen", target: "higher-machine" }),
+      ]),
+    );
+
+    useFactoryStore.getState().setProject(project({ recipes, nodes }));
+    useFactoryStore.getState().connectNodes("higher-gen", "lower-machine", connection);
+    expect(useFactoryStore.getState().project.edges).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "higher-gen", target: "lower-machine" }),
+      ]),
+    );
+
+    const incompatible = project({
+      recipes,
+      nodes,
+      edges: [wire("higher-gen", "lower-machine", "power", "eu")],
+    });
+    expect(getEuWireSupplyPerSecond(incompatible, "lower-machine")).toBe(0);
+  });
+
+  it("uses summed hatch voltage for multiblock EU connections", () => {
+    const recipe: Recipe = {
+      id: "lcr",
+      name: "LCR",
+      machineType: "Large Chemical Reactor",
+      minimumTier: "HV",
+      durationTicks: 400,
+      eut: 480,
+      inputs: [],
+      outputs: [],
+    };
+    const generator = generatorRecipe("gen", 10240);
+    const connect = (hatches: number) => {
+      useFactoryStore.getState().setProject(
+        project({
+          recipes: [recipe, generator],
+          nodes: [
+            { ...node("machine", "lcr"), overclockTier: "MV", energyHatches: hatches },
+            node("gen", "gen"),
+          ],
+        }),
+      );
+      useFactoryStore.getState().connectNodes("gen", "machine", {
+        kind: "power",
+        id: "eu",
+        displayName: "EU",
+        sourceHandle: "output:power:eu",
+        targetHandle: "input:power:eu",
+      });
+      return useFactoryStore.getState().project.edges;
+    };
+
+    expect(connect(1)).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ source: "gen", target: "machine" })]),
+    );
+    expect(connect(2)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ source: "gen", target: "machine" })]),
     );
   });
 });

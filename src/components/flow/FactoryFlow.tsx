@@ -148,6 +148,7 @@ import {
 } from "@/store/factory-store";
 import { getAutoSolve, setAutoSolve, subscribeAutoSolve } from "@/store/solve-books";
 import { hasAnySolveNumbers } from "@/lib/solver/throughput";
+import { isEuWireVoltageCompatible } from "@/lib/solver/eu-power";
 import { getStorageRoles } from "@/lib/model/storage-role";
 import { useBlueprintStore } from "@/store/blueprint-store";
 import {
@@ -13192,7 +13193,18 @@ function isCompatibleResourceConnection(
     return false;
   }
   if (resourceMatchesInput(output, input)) {
-    return true;
+    if (output.kind !== "power" || output.id !== "eu") return true;
+    const sourceCard = connection.source
+      ? project.nodes.find((node) => node.id === connection.source)
+      : undefined;
+    const targetCard = connection.target
+      ? project.nodes.find((node) => node.id === connection.target)
+      : undefined;
+    return isEuWireVoltageCompatible(
+      project,
+      sourceCard ? sectionNodeView(sourceCard, sourceHandle.section) : undefined,
+      targetCard ? sectionNodeView(targetCard, targetHandle.section) : undefined,
+    );
   }
   // LOOSE CELL WIRES: a filled cell may land on its fluid's input and a
   // fluid on its cell's input; handleConnect fetches the Canner ratio and

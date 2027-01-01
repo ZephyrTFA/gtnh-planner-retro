@@ -115,4 +115,6 @@ The verdict and ring-diagnosis code lives in `src/components/flow/` (`node-verdi
 
 - `eu-power.ts` adds an optional EU input only to electric recipes. Build derives the machine's
   typed EU/t budget from incoming generator nameplate output; Solve leaves generator counts to the
-  LP. POWER is excluded from the ordinary material balances.
+  LP. POWER is excluded from the ordinary material balances. EU wires require the generator's
+  voltage to be no higher than the machine's effective voltage; multiblock voltage includes all
+  installed hatches.

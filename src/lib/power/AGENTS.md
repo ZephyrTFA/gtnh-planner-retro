@@ -12,6 +12,10 @@
   input only for electric recipes; unwired machines keep their ordinary hatch behavior. In Build,
   incoming nameplate EU/s becomes a typed EU/t budget so the existing voltage-tier and amperage
   rules apply. Solve leaves generator counts to the LP. POWER stays out of the material balances.
+- EU wires are voltage-checked when created and when saved edges are validated. A generator may
+  feed a machine of the same or higher effective voltage; a higher-tier generator cannot feed a
+  lower-tier one. Multiblock targets use summed hatch voltage, so multiple lower-tier hatches can
+  qualify.
 - Coolant cells are ports; the vacuum freezer is a placed machine, not built in.
 - "Free" inputs (`FREE_INPUT_ITEM_IDS`) are never consumed or wired.
 - Tooltips can lie (the ECE's lubricant line) and the workbook can be wrong (MOX rods);

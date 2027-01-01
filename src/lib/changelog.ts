@@ -41,6 +41,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.9.2",
+    date: "2026-12-31",
+    headline: "Respects voltage on EU wires",
+    notes: [
+      "Lower-tier generators can feed higher-tier machines, but higher-tier generators cannot feed lower-tier machines.",
+      "Multiblock voltage includes stacked energy hatches, so multiple lower-tier hatches can supply a higher-tier machine.",
+    ],
+  },
+  {
     version: "1.9.1",
     date: "2026-12-31",
     headline: "Adds attachment priority, master labels, and EU generator wiring",
