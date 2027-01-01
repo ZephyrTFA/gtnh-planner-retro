@@ -9,7 +9,7 @@ function slot(kind: "item" | "fluid", id: string, amount: number) {
 function recipe(
   id: string,
   inputs: Array<ReturnType<typeof slot> & { consumed?: boolean }>,
-  outputs: Array<ReturnType<typeof slot>>,
+  outputs: Array<ReturnType<typeof slot> & { byproduct?: boolean }>,
   extras: Partial<Recipe> = {},
 ): Recipe {
   return {
@@ -77,6 +77,17 @@ describe("finding a recipe again after its id changed", () => {
     expect(match?.candidate.id).toBe("new:steel-retimed");
     expect(match?.exact).toBe(false);
     expect(match?.score).toBeGreaterThanOrEqual(300);
+  });
+
+  it("keeps the recipe when a build adds a returned-item byproduct", () => {
+    const withReturnedBucket = recipe(
+      "new:steel-with-returned-bucket",
+      [IRON_DUST, COAL_DUST, CIRCUIT, OXYGEN],
+      [STEEL, ASHES, CO2, { ...slot("item", "minecraft:bucket", 1), byproduct: true }],
+    );
+    const match = pickRecipeRefMatch(recipeContentRef(exported), [withReturnedBucket]);
+    expect(match?.candidate.id).toBe("new:steel-with-returned-bucket");
+    expect(match?.exact).toBe(true);
   });
 
   it("does not need the name to agree when the content does", () => {

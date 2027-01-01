@@ -124,7 +124,12 @@ export function scoreRecipeRefCandidate(
   const refInputIds = new Set(refInputs.map(slotKey));
   const candidateInputIds = new Set(candidateInputs.map(slotKey));
   const refOutputIds = new Set(ref.outputs.map(slotKey));
-  const candidateOutputIds = new Set(candidate.outputs.map(slotKey));
+  // A newer build can add returned items. They do not change the recipe's
+  // identity, but a byproduct already in the plan still has to agree.
+  const candidateOutputsForMatch = candidate.outputs.filter(
+    (output) => !output.byproduct || refOutputIds.has(slotKey(output)),
+  );
+  const candidateOutputIds = new Set(candidateOutputsForMatch.map(slotKey));
   const refKnowsInputs = ref.inputs !== undefined;
 
   let score: number;
@@ -136,7 +141,7 @@ export function scoreRecipeRefCandidate(
   const sameAmounts =
     (!refKnowsInputs ||
       sameMultiset(refInputs.map(slotAmountKey), candidateInputs.map(slotAmountKey))) &&
-    sameMultiset(ref.outputs.map(slotAmountKey), candidate.outputs.map(slotAmountKey));
+    sameMultiset(ref.outputs.map(slotAmountKey), candidateOutputsForMatch.map(slotAmountKey));
 
   if (sameInputIds && sameOutputIds && sameAmounts && sameTiming && refKnowsInputs) {
     score = EXACT_SCORE;

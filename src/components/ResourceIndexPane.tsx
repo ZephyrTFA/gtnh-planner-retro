@@ -1049,10 +1049,12 @@ function ResourcePager({
 function useResourceBrowseMenu(
   browse: (resource: IndexedResource, mode: "recipes" | "uses") => void,
 ) {
+  const t = useT();
   // Drag an item onto the board for a drawer, or onto Pool's Desired rates.
   const canDrag = useFactoryStore((state) => !state.isReadOnly);
   const pressedRef = useRef<IndexedResource | undefined>(undefined);
   const [pressedName, setPressedName] = useState("");
+  const [pressedResource, setPressedResource] = useState<IndexedResource>();
   const menu = useBrowseMenu({
     name: pressedName,
     onPick: (mode) => {
@@ -1061,6 +1063,9 @@ function useResourceBrowseMenu(
         browse(resource, mode);
       }
     },
+    options: pressedResource?.id === POWER_EU_CLAUSE_ID
+      ? [{ mode: "recipes", label: t("Generators") }]
+      : undefined,
   });
 
   return {
@@ -1076,6 +1081,7 @@ function useResourceBrowseMenu(
         pressedRef.current = resource;
         if (event.pointerType !== "mouse") {
           setPressedName(resourceDisplayLabel(resource));
+          setPressedResource(resource);
         }
         menu.pressHandlers.onPointerDown(event);
       },

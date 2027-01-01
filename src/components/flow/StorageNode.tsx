@@ -7,7 +7,7 @@ import { formatAmountWithSuffix, parseAmountWithSuffix, RateBox, RuleButton, tri
 import type { BrowseMode as PortBrowseMode } from "@/components/browse-menu";
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { memo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownToLine, ArrowLeftRight, Pencil, Repeat, Split } from "lucide-react";
 import type {
   FactoryStorage,
@@ -44,6 +44,7 @@ import { getCategoryPresentation } from "@/lib/model/category-presentation";
 import { BOARD_GRID, STORAGE_NODE_WIDTH, STORAGE_NODE_HEIGHT } from "@/lib/board-grid";
 import { CardResizer } from "./CardResizer";
 import { CardAttachmentLabel } from "./CardAttachmentLabel";
+import { POWER_EU_CLAUSE_ID } from "@/lib/power/power-search";
 
 
 export interface StorageNodeData extends Record<string, unknown> {
@@ -204,6 +205,11 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   const t = useT();
   const { storage, result, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  // A new storage commit replaces the draft, including a reset that never
+  // produced NodeResizer's touch onResizeEnd callback.
+  useEffect(() => {
+    setResizeDraft(undefined);
+  }, [storage]);
   const nodeWidth = resizeDraft?.width || storage.size?.width || STORAGE_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || storage.size?.height || STORAGE_NODE_HEIGHT;
   const category = useFactoryStore((state) =>
@@ -307,9 +313,21 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
   const resizeDisabled = useFactoryStore((state) => state.isReadOnly || state.checklistMode);
   const updateStorage = useFactoryStore((state) => state.updateStorage);
   const browseResource = useFactoryStore((state) => state.browseResource);
-  // POWER has no recipe book, exactly as on a machine's port row.
+  // EU uses the same generator stencil as a machine's port row.
   const browse = (mode: PortBrowseMode) => {
-    if (storage.kind === "power") return;
+    if (storage.kind === "power") {
+      browseResource(
+        {
+          kind: "fluid",
+          id: POWER_EU_CLAUSE_ID,
+          displayName: "Power (EU)",
+          dominantColor: "#d99a2b",
+          anchorNodeId: storage.id,
+        },
+        mode,
+      );
+      return;
+    }
     browseResource(
       {
         kind: storage.kind,
@@ -322,7 +340,12 @@ function StorageNodeComponent({ data, selected }: NodeProps<StorageFlowNode>) {
       mode,
     );
   };
-  const chipBrowse = usePortRowBrowse({ nodeId: storage.id, port: { displayName: title, handleId: outputHandleId }, browse });
+  const chipBrowse = usePortRowBrowse({
+    nodeId: storage.id,
+    port: { displayName: title, handleId: outputHandleId },
+    browse,
+    menuOptions: storage.kind === "power" ? [{ mode: "recipes", label: t("Generators") }] : undefined,
+  });
 
   return (
     <>

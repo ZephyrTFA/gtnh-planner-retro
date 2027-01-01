@@ -1,7 +1,7 @@
 "use client";
 
 import { Handle, Position, useStoreApi, type Node, type NodeProps } from "@xyflow/react";
-import { memo, useState, type CSSProperties } from "react";
+import { memo, useEffect, useState, type CSSProperties } from "react";
 import { Copy } from "lucide-react";
 import type { FactoryNode } from "@/lib/model/types";
 import { TRASH_ANY_RESOURCE_ID } from "@/lib/model/trash";
@@ -125,6 +125,11 @@ function TrashNodeComponent({ data, selected }: NodeProps<TrashFlowNode>) {
   const t = useT();
   const { projectNode, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  // A new project node is the commit boundary, including a reset that never
+  // produced NodeResizer's touch onResizeEnd callback.
+  useEffect(() => {
+    setResizeDraft(undefined);
+  }, [projectNode]);
   const nodeWidth = resizeDraft?.width || projectNode.size?.width || TRASH_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || projectNode.size?.height || TRASH_NODE_HEIGHT;
   const reactFlowStore = useStoreApi();

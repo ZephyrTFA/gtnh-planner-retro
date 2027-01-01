@@ -1,6 +1,6 @@
 "use client";
 
-import { isFromBrowseMenu, useBrowseMenu, type BrowseMode as PortBrowseMode } from "@/components/browse-menu";
+import { isFromBrowseMenu, useBrowseMenu, type BrowseMenuOption, type BrowseMode as PortBrowseMode } from "@/components/browse-menu";
 import { isEchoOfTouch } from "@/lib/pointer-kind";
 import { wasRecentWireDrop } from "./connection-drag";
 import { clearHoveredPortBrowse, setHoveredPortBrowse } from "./port-browse";
@@ -19,11 +19,13 @@ export function usePortRowBrowse({
   nodeId,
   port,
   browse,
+  menuOptions,
 }: {
   nodeId: string;
   /** A machine port row or a drawer's port chip: all the hook reads. */
   port: { displayName: string; handleId: string };
   browse: (mode: PortBrowseMode) => void;
+  menuOptions?: readonly BrowseMenuOption[];
 }) {
   // The press gesture, the menu it opens and the one-answer-per-gesture rule are
   // shared with the items column — see browse-menu.tsx. What stays here is what is
@@ -41,6 +43,7 @@ export function usePortRowBrowse({
       // nothing.
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: x, clientY: y }));
     },
+    options: menuOptions,
   });
 
   const handlers = {

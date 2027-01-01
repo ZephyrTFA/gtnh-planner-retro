@@ -14,6 +14,11 @@ import { useT } from "@/lib/i18n";
 
 export type BrowseMode = "recipes" | "uses";
 
+export interface BrowseMenuOption {
+  mode: BrowseMode;
+  label: string;
+}
+
 /**
  * How long a finger has to rest before the menu opens. Long enough not to fire on
  * the way into a drag, short enough not to feel broken.
@@ -54,12 +59,14 @@ export function useBrowseMenu({
   name,
   onPick,
   onPressBecomesMenu,
+  options,
 }: {
   /** What the menu is about, shown as its title. */
   name: string;
   onPick: (mode: BrowseMode) => void;
   /** Runs when the press turns into a menu, before it opens. */
   onPressBecomesMenu?: (point: { x: number; y: number }) => void;
+  options?: readonly BrowseMenuOption[];
 }) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | undefined>(undefined);
   // Lit from the moment a finger lands, so the press is visibly registering rather
@@ -159,6 +166,7 @@ export function useBrowseMenu({
                 onPick(mode);
               }}
               onDismiss={closeMenu}
+              options={options}
             />,
             document.body,
           )
@@ -178,13 +186,19 @@ function BrowseMenu({
   name,
   onPick,
   onDismiss,
+  options,
 }: {
   at: { x: number; y: number };
   name: string;
   onPick: (mode: BrowseMode) => void;
   onDismiss: () => void;
+  options?: readonly BrowseMenuOption[];
 }) {
   const t = useT();
+  const choices = options ?? [
+    { mode: "recipes" as const, label: t("What makes it") },
+    { mode: "uses" as const, label: t("What uses it") },
+  ];
   // Wide enough for "What makes it" on one line in this font: wrapped over two, a
   // button stops looking like a button.
   const width = 208;
@@ -303,22 +317,17 @@ function BrowseMenu({
           {name}
         </p>
         <div className="flex flex-col gap-1">
-        <button
-          type="button"
-          data-browse-mode="recipes"
-          onClick={() => pick("recipes")}
-          className={itemClass("recipes")}
-        >
-          {t("What makes it")}
-        </button>
-        <button
-          type="button"
-          data-browse-mode="uses"
-          onClick={() => pick("uses")}
-          className={itemClass("uses")}
-        >
-          {t("What uses it")}
-        </button>
+          {choices.map((option) => (
+            <button
+              key={option.mode}
+              type="button"
+              data-browse-mode={option.mode}
+              onClick={() => pick(option.mode)}
+              className={itemClass(option.mode)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
     </>

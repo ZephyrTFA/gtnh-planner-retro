@@ -130,6 +130,7 @@ import {
 import { PowerConfigPanel } from "./PowerConfigPanel";
 import { getPowerSource } from "@/lib/power/registry";
 import { powerDisplayInfo } from "@/lib/power/power-recipe";
+import { POWER_EU_CLAUSE_ID } from "@/lib/power/power-search";
 import { powerSourceBlurb } from "@/lib/power/types";
 import { getMachineStructureArt, getPowerStructureArt } from "@/lib/power/structure-art";
 import { getPowerMachineIcon } from "@/lib/power/planner-data";
@@ -241,6 +242,11 @@ export type RecipeFlowNode = Node<RecipeNodeData, "recipeNode">;
 function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEditor }: Pick<NodeProps<RecipeFlowNode>, "data" | "selected"> & { controlsOnly?: boolean; renderEditor?: (controls: ReactNode, picture: ReactNode, settings: ReactNode, tier: ReactNode) => ReactNode }) {
   const { projectNode, recipe, result, masterName } = data;
   const [resizeDraft, setResizeDraft] = useState<{ width: number; height: number }>();
+  // A new project node is the commit boundary, including a reset that never
+  // produced NodeResizer's touch onResizeEnd callback.
+  useEffect(() => {
+    setResizeDraft(undefined);
+  }, [projectNode]);
   const nodeWidth = resizeDraft?.width || projectNode.size?.width || RECIPE_NODE_WIDTH;
   const nodeHeight = resizeDraft?.height || projectNode.size?.height;
   const t = useT();
@@ -3701,10 +3707,19 @@ export function PortChip({
     port.handleId,
   );
   const browse = (mode: PortBrowseMode) => {
-    // POWER has no recipe book: EU is made by generator cards (the power
-    // picker's job) and consumed by nothing, so browsing it would query the
-    // dataset for a resource that is not in any dataset.
+    // EU has no dataset recipe map. Its generator stencil answers the makes
+    // question; the uses question keeps the power search's empty state.
     if (port.kind === "power") {
+      browseResource(
+        {
+          kind: "fluid",
+          id: POWER_EU_CLAUSE_ID,
+          displayName: "Power (EU)",
+          dominantColor: "#d99a2b",
+          anchorNodeId: nodeId,
+        },
+        mode,
+      );
       return;
     }
     browseResource(
@@ -3722,7 +3737,12 @@ export function PortChip({
   };
   // Everything the row answers with, in one place: the pointer, the keyboard and
   // the long-press menu all end up here.
-  const rowBrowse = usePortRowBrowse({ nodeId, port, browse });
+  const rowBrowse = usePortRowBrowse({
+    nodeId,
+    port,
+    browse,
+    menuOptions: port.kind === "power" ? [{ mode: "recipes", label: t("Generators") }] : undefined,
+  });
   const toneClass =
     port.tone === "bind"
       ? "flow-port--bind"

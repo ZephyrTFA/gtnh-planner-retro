@@ -31,6 +31,7 @@ import { type MachineListEntry } from "@/lib/model/machine-list";
 import type { ResourceAmount, FactoryStorage, ProductionGroup } from "@/lib/model/types";
 import { getStorageRoles, type StorageRole } from "@/lib/model/storage-role";
 import { powerDisplayFromEuT, powerDisplaySuffix, rateSuffixForKind } from "@/lib/model/rate-unit";
+import { POWER_EU_CLAUSE_ID } from "@/lib/power/power-search";
 import { ResourceIcon } from "../nei/ResourceIcon";
 import { getCategoryPresentation } from "@/lib/model/category-presentation";
 import { MinecraftTooltip } from "../nei/MinecraftTooltip";
@@ -999,6 +1000,7 @@ function ResourceLink({
   iconsOnly?: boolean;
 }) {
   useItemNamesVersion();
+  const t = useT();
   const category = useFactoryStore((state) =>
     getCategoryPresentation(state.project.recipes, resource.kind, resource.id),
   );
@@ -1006,12 +1008,26 @@ function ResourceLink({
   const hasCategoryArt = displayResource.alternatives?.some((face) => face.iconPath || face.iconAtlas);
   const { begin, suppressClick } = useWorksheetPointerDrag();
   const browse = (mode: BrowseMode) => {
-    if (resource.kind === "power") return;
+    if (resource.kind === "power") {
+      useFactoryStore.getState().browseResource(
+        {
+          ...resource,
+          kind: "fluid",
+          id: POWER_EU_CLAUSE_ID,
+          displayName: "Power (EU)",
+          dominantColor: "#d99a2b",
+          anchorNodeId: nodeId,
+        },
+        mode,
+      );
+      return;
+    }
     useFactoryStore.getState().browseResource({ ...resource, anchorNodeId: nodeId }, mode);
   };
   const { pressHandlers, menu, wasDragged, wasTouch, openFromTap } = useBrowseMenu({
     name: resourceDisplayLabel(displayResource),
     onPick: browse,
+    options: resource.kind === "power" ? [{ mode: "recipes", label: t("Generators") }] : undefined,
   });
   return (
     <>
