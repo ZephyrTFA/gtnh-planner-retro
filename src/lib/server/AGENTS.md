@@ -1,14 +1,15 @@
 # Dataset engine and dormant server code (src/lib/dataset-engine, src/lib/server)
 
 The client is a static export with no Next.js server. The Cloudflare Worker in `worker/`
-handles `/api/request`, the D1-backed `/api/auth/*` routes and the D1/R2-backed `/api/plans/*` and
-`/api/library/*` routes. Recipe search runs in the browser:
+handles `/api/request`, the D1-backed `/api/auth/*` routes, the D1/R2-backed `/api/plans/*` and
+`/api/library/*` routes, and the separate-D1 `/api/community/plans/*` routes. Recipe search runs in the browser:
 the engine (`src/lib/dataset-engine/engine.ts`) runs in a Web Worker (`dataset.worker.ts`), reads
 the dataset files from `/datasets/gtnh/` through `browser-source.ts`, and answers the
 request paths the old `/api/datasets/*` routes did (`requests.ts`).
 `src/lib/server/dataset-query.ts` is a shim that runs the same engine in Node for tests.
-Community and Supabase code below is dormant while `ONLINE_FEATURES` is false. The separate
-`HOSTED_PLANS_ENABLED` account and plan client uses the Worker API instead.
+Community UI remains dormant while `ONLINE_FEATURES` is false. Its Worker routes use the separate
+`COMMUNITY_DB` database and reuse the hosted account sessions. The `HOSTED_PLANS_ENABLED` account and
+plan client uses the planner Worker API instead.
 
 ## Recipe queries (dataset-engine/engine.ts)
 

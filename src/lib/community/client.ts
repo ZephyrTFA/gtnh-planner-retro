@@ -12,10 +12,11 @@ import type {
   CommunityVoteResponse,
   EntryIcon,
 } from "./types";
-import { HOSTED_PLANS_ENABLED, ONLINE_FEATURES } from "@/lib/site";
+import { HOSTED_PLANS_ENABLED } from "@/lib/site";
 
 const DEVICE_ID_STORAGE_KEY = "gtnh-factory-flow.device-id.v1";
-const USE_HOSTED_AUTH = HOSTED_PLANS_ENABLED && !ONLINE_FEATURES;
+// Community posts use the same hosted account and session as saved plans.
+const USE_HOSTED_AUTH = HOSTED_PLANS_ENABLED;
 
 function authEndpoint(path: string): string {
   return `${USE_HOSTED_AUTH ? "/api/auth" : "/api/community/auth"}${path}`;

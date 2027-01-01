@@ -33,8 +33,8 @@ export const DISCORD_URL = process.env.NEXT_PUBLIC_DISCORD_URL || undefined;
 export const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL || undefined;
 
 /**
- * Community posts, comments and votes need the dormant Supabase API. ONLINE_FEATURES keeps
- * those doors shut. HOSTED_PLANS_ENABLED separately enables the Worker-backed account and
+ * Community posts, comments and votes use the separate community D1 database. ONLINE_FEATURES
+ * keeps those doors shut. HOSTED_PLANS_ENABLED separately enables the Worker-backed account and
  * plan API; the static client still has no Next.js server.
  */
 export const ONLINE_FEATURES = false;

@@ -6,13 +6,14 @@ others built, vote, and open any shared plan directly in the editor.
 ## Architecture
 
 - **Frontend**: `/community` (browser) and the Share button in the editor.
-- **API**: Next.js routes under `src/app/api/community/**`. All validation,
-  stat derivation, vote deduplication, and rate limiting happen here.
-- **Storage**: Supabase Postgres, accessed exclusively with the service-role
-  key from the API routes. Row level security is enabled with no public
-  policies, so the anon key (which we never ship) can read nothing.
-- **Identity**: anonymous. Votes and rate limits key on
-  `sha256(salt + client IP + device id)`; raw IPs are never stored.
+- **API**: Cloudflare Worker routes under `/api/community/plans/*` in
+  `worker/community.ts`. All validation, stat derivation, vote deduplication,
+  and rate limiting happen there.
+- **Storage**: the separate Cloudflare D1 database `gtnh-planner-community`,
+  bound as `COMMUNITY_DB`. The planner D1 database keeps accounts and sessions;
+  R2 stores community plan JSON.
+- **Identity**: hosted username/password sessions. Anonymous votes and rate
+  limits key on `sha256(device id + client IP)`; raw IPs are never stored.
 - **Trust model**: the server re-validates every uploaded plan against
   `factoryProjectSchema` and recomputes all stat-card numbers (power, machine
   count, highest tier, needs/outputs) with the real solver — clients cannot
@@ -20,16 +21,16 @@ others built, vote, and open any shared plan directly in the editor.
 
 ## Setup
 
-1. Create a project at [supabase.com](https://supabase.com) (free tier is fine).
-2. In the SQL editor, run the contents of `supabase/schema.sql`.
-3. In **Project Settings → API**, copy:
-   - the project URL → `SUPABASE_URL`
-   - the `service_role` secret → `SUPABASE_SERVICE_ROLE_KEY`
-4. Pick any random string for `COMMUNITY_HASH_SALT`.
-5. Add all three to `.env.local` (dev) and the production host's environment.
+1. Create a D1 database named `gtnh-planner-community`.
+2. Apply `migrations/community/0001_community.sql` with
+   `npx wrangler d1 execute gtnh-planner-community --remote --file migrations/community/0001_community.sql`.
+3. Bind that database as `COMMUNITY_DB` in `wrangler.jsonc` and add the community
+   rate-limit bindings.
+4. Keep `ONLINE_FEATURES` false until the hub UI and routes have been verified;
+   set it to true when enabling the hub.
 
-Without these variables the rest of the app works normally; the community
-endpoints return 503 and the hub page shows an error banner.
+The planner's existing `DB` and `PLANS` bindings remain unchanged. Community
+routes reuse the hosted account sessions rather than creating a second login system.
 
 ## Behavior notes
 
@@ -44,12 +45,10 @@ endpoints return 503 and the hub page shows an error banner.
 - Thumbnails: JPEG data URLs (≤ 400 KB) captured client-side from the canvas
   at share time and stored inline in the row; the capture shrinks itself until
   it fits. Cards without a photo fall back to the plan's top output sprite.
-- Accounts: dead-simple username + password (`community_users`). Passwords are
-  scrypt-hashed; sessions are HMAC-signed httpOnly cookies (180 days), signed
-  with `COMMUNITY_HASH_SALT`. No email, no password reset. Sharing requires an
-  account; posts carry `user_id`/`author_name`, and only the signed-in owner
-  can update ("Post as → Update …" in the share dialog) or take down a post.
-  Votes remain anonymous (IP+device hash).
+- Accounts: the hosted username + password system in the planner D1 database.
+  Sharing requires an account; posts carry `author_id`/`author_name`, and only
+  the signed-in owner can update ("Post as → Update …" in the share dialog).
+  The owner or an admin can take down a post. Votes remain anonymous (IP+device hash).
 - Moderation: set `COMMUNITY_ADMIN_TOKEN` and send it as the `x-admin-token`
   header on `DELETE /api/community/plans/<id>` to take down any post, or
-  delete rows directly in the Supabase dashboard.
+  delete rows directly in the D1 dashboard.

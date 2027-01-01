@@ -2,6 +2,7 @@ import "../src/lib/zod-config";
 import { handleAuth, isAuthPath, type AuthEnv } from "./auth";
 import { handlePlans, isPlanPath } from "./plans";
 import { handleLibrary, isLibraryPath, type LibraryEnv } from "./library";
+import { handleCommunity, isCommunityPath, type CommunityEnv } from "./community";
 import {
   API_HEADERS,
   DEFAULT_SITE_ORIGIN,
@@ -29,7 +30,8 @@ export type { RateLimiter } from "./http";
 /**
  * The request-form half of the site's server code: `POST /api/request` files
  * the "Send a request" form as an issue on the private GitHub repository.
- * Authentication and hosted plans live in auth.ts and plans.ts; library sync lives in library.ts.
+ * Authentication and hosted plans live in auth.ts and plans.ts; library sync lives in library.ts;
+ * community hub routes live in community.ts.
  *
  * wrangler.jsonc routes only /api/* here first (`run_worker_first`); every
  * page, script and dataset file is a static asset served without running this
@@ -44,7 +46,7 @@ export type { RateLimiter } from "./http";
  * echoed in a response or a log, and no address is logged.
  */
 
-export interface Env extends AuthEnv, LibraryEnv {
+export interface Env extends AuthEnv, LibraryEnv, CommunityEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Per sender, keyed on CF-Connecting-IP. */
   REQUEST_LIMIT_PER_IP: RateLimiter;
@@ -95,6 +97,9 @@ const refuse = (error: RequestErrorCode, extra?: Record<string, string>) => answ
 
 export async function handle(request: Request, env: Env, fetchImpl: typeof fetch = fetch): Promise<Response> {
   const { pathname } = new URL(request.url);
+  if (isCommunityPath(pathname)) {
+    return handleCommunity(request, env);
+  }
   if (isAuthPath(pathname)) {
     return handleAuth(request, env, fetchImpl);
   }

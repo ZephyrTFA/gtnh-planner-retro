@@ -33,6 +33,7 @@ function makeEnv(overrides: Partial<Env> = {}) {
   const assets = { fetch: vi.fn(async () => new Response("asset", { status: 200 })) };
   const env: Env = {
     DB: {} as Env["DB"],
+    COMMUNITY_DB: {} as Env["COMMUNITY_DB"],
     PLANS: {} as Env["PLANS"],
     ASSETS: assets,
     REQUEST_LIMIT_PER_IP: perIp,
@@ -43,6 +44,8 @@ function makeEnv(overrides: Partial<Env> = {}) {
     PLAN_LIMIT_GLOBAL: global,
     LIBRARY_LIMIT_PER_IP: perIp,
     LIBRARY_LIMIT_GLOBAL: global,
+    COMMUNITY_LIMIT_PER_IP: perIp,
+    COMMUNITY_LIMIT_GLOBAL: global,
     SITE_ORIGIN: DEFAULT_SITE_ORIGIN,
     GITHUB_REPO: "ZephyrTFA/gtnh-planner-retro",
     GITHUB_ACCESS_TOKEN: "github-token",

@@ -54,7 +54,7 @@ function OnlineAccountMenu() {
               <p className="mb-3 text-xs text-fg-muted">
                 {t("Just a username and password. Needed to share plans and manage your posts.")}
               </p>
-              {HOSTED_PLANS_ENABLED && !ONLINE_FEATURES ? (
+              {HOSTED_PLANS_ENABLED ? (
                 <HostedAuthForm
                   onSignedIn={(signedInUser) => {
                     setUser(signedInUser);

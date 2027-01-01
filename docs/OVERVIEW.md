@@ -8,8 +8,8 @@ document is the map those areas sit on, not the rules.
 
 One Next.js app in `output: "export"` mode (`next.config.ts`): `npm run build` writes a folder
 of static files in `out/`. The only code that runs on a server is one Cloudflare Worker for the
-request form, authentication, hosted plans and library sync (`worker/`, and only for `/api/*`). The Worker has
-provisioned D1 (`DB`) and R2 (`PLANS`) bindings. Authentication uses D1 for users and sessions;
+request form, authentication, hosted plans, library sync and the community hub backend (`worker/`, and only for `/api/*`). The Worker has
+provisioned D1 (`DB`, plus the separate `COMMUNITY_DB` for community data) and R2 (`PLANS`) bindings. Authentication uses D1 for users and sessions;
 `worker/plans.ts` uses D1 for plan metadata, revisions and short IDs, and R2 for plan JSON.
 `worker/library.ts` exposes the library contract over those same plan rows and revisions. The
 static client keeps its plan of record in IndexedDB, while its Save action, library sync, revision

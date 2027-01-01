@@ -1,4 +1,4 @@
-# Request, auth, plan and library Worker (worker/index.ts, worker/request.ts, worker/auth.ts, worker/plans.ts, worker/library.ts)
+# Request, auth, plan, library and community Worker (worker/index.ts, worker/request.ts, worker/auth.ts, worker/plans.ts, worker/library.ts, worker/community.ts)
 
 The site's server code. `index.ts` is the entry and exports the handler only (the
 runtime refuses a main module with any other named export). `POST /api/request` takes the Help menu's "Send a request"
@@ -9,8 +9,9 @@ The D1-backed authentication routes are in `auth.ts`, with their schema in
 Hosted plan routes are in `plans.ts`, with their schema in
 `src/lib/requests/plan-schema.ts` and migration in `migrations/0002_plans.sql`.
 Library sync routes are in `library.ts`, with schemas in `src/lib/requests/library-schema.ts` and
-migration in `migrations/0003_library.sql`.
-Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`, `worker/library.test.ts`,
+migration in `migrations/0003_library.sql`. Community hub routes are in `community.ts`, with schemas in
+`src/lib/requests/community-schema.ts` and the separate database migration in `migrations/community/0001_community.sql`.
+Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`, `worker/library.test.ts`, `worker/community.test.ts`,
 `src/components/RequestDialog.test.tsx`, `tools/security-headers.test.mjs`.
 
 ## Only /api/* runs code
@@ -22,8 +23,8 @@ Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`, 
   missing file fetched by script) may still reach the script; `wrangler dev` serves those
   from the 404 page without running it. Either way the script hands anything outside
   /api/* straight back to `env.ASSETS`; keep that branch free of work.
-- Under /api/* only `POST /api/request`, the `/api/auth/*`, `/api/plans/*` and `/api/library/*`
-  routes do anything; other paths answer 404, other methods 405, without touching GitHub or D1.
+- Under /api/* only `POST /api/request`, the `/api/auth/*`, `/api/plans/*`, `/api/library/*` and
+  `/api/community/plans/*` routes do anything; other paths answer 404, other methods 405, without touching GitHub or D1.
 
 ## Checks, cheapest first
 
@@ -55,6 +56,11 @@ library PUT delegates plan creation and revision writes to `handlePlans`, then s
 The existing browser sync engine reconciles those rows with IndexedDB, including tombstones and
 later-writer-wins conflict responses.
 
+Community routes use the separate `COMMUNITY_DB` binding (`gtnh-planner-community`) for posts, votes,
+comments and events. They reuse the planner `DB` sessions for auth; `author_id` is a text reference to
+the planner user, not a cross-database foreign key. Plan JSON stays in R2 under `community/<post-id>/`.
+The community client uses the hosted auth endpoints whenever `HOSTED_PLANS_ENABLED` is true.
+
 ## The issue
 
 - Title `[<Kind>] <title>`, one line, control characters gone. Labels `from-site` and
@@ -81,7 +87,9 @@ later-writer-wins conflict responses.
   uses it for users and sessions; plan and library routes use it for metadata and revisions. Apply
   migrations with `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
   `cloudflare-deploy.env` stores a scoped D1 read/write token as `D1_KEY`; use it as
-  `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
+  `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`. The separate community database is bound as
+  `COMMUNITY_DB`; apply `migrations/community/0001_community.sql` with
+  `npx wrangler d1 execute gtnh-planner-community --remote --file migrations/community/0001_community.sql`.
 - R2: the `gtnh-planner-retro` bucket is bound as `PLANS` for plan JSON. The deploy token can
   administer R2; the D1-only token cannot.
 - Labels to create on the repository first (the token cannot): `from-site`, `kind:bug`,
@@ -89,8 +97,9 @@ later-writer-wins conflict responses.
 - Rate limits are the `ratelimits` bindings. The request form uses 3 a minute per address
   and 20 a minute for the site; authentication uses separate 10-a-minute and 60-a-minute
   allowances; plans use 20-a-minute and 120-a-minute allowances. Library sync uses separate
-  120-a-minute and 600-a-minute allowances because it pushes each changed design separately.
-  Cloudflare counts them per location, so they brake floods rather than count exactly.
+  120-a-minute and 600-a-minute allowances because it pushes each changed design separately. Community
+  routes use separate 60-a-minute and 300-a-minute allowances. Cloudflare counts them per location,
+  so they brake floods rather than count exactly.
 
 ## Running it locally
 
