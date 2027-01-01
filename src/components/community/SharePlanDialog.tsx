@@ -75,8 +75,9 @@ export function SharePlanDialog({ onClose }: { onClose: () => void }) {
   const isPublic = linkedIsPublic ?? linkedPost?.isPublic ?? true;
 
   const stats = useMemo(() => computeCommunityPlanStats(project, result), [project, result]);
+  const datasetVersionId = project.datasetVersionId ?? selectedDatasetVersionId;
   const datasetVersion = manifest?.versions.find(
-    (version) => version.id === selectedDatasetVersionId,
+    (version) => version.id === datasetVersionId,
   );
 
   // Once signed in, load the user's existing posts so they can update one.
@@ -120,7 +121,7 @@ export function SharePlanDialog({ onClose }: { onClose: () => void }) {
         name,
         description,
         gameVersion: datasetVersion?.gtnhVersion ?? "",
-        datasetVersionId: selectedDatasetVersionId ?? "",
+        datasetVersionId: datasetVersionId ?? "",
         // The author's workspace view (board and resource panel arrangement)
         // is shared with the plan. Captured at share time rather than stored
         // on the project, so it never leaks into unshared designs.

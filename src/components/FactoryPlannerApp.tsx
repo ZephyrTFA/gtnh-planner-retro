@@ -12,7 +12,7 @@ import type { Recipe } from "@/lib/model/types";
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import {
   DEFAULT_DATASET_MANIFEST_URL,
-  datasetVersionForAddonSet,
+  datasetVersionForProject,
   fetchDatasetManifest,
   pickDefaultDatasetVersion,
 } from "@/lib/datasets";
@@ -83,6 +83,7 @@ export function FactoryPlannerApp() {
   const datasetManifest = useFactoryStore((state) => state.datasetManifest);
   const datasetManifestUrl = useFactoryStore((state) => state.datasetManifestUrl);
   const projectAddonSetId = useFactoryStore((state) => state.project.addonSetId);
+  const projectDatasetVersionId = useFactoryStore((state) => state.project.datasetVersionId);
   const itemLanguage = useLanguage((state) => state.language);
   // The page is prerendered in English, so hydration renders English; the
   // address's `?lang=` or the saved language takes over here, before the first
@@ -151,6 +152,12 @@ export function FactoryPlannerApp() {
         const dataset = await initRecipeDatasetVersion(manifestUrl, version);
         if (superseded()) return;
         setDataset(dataset);
+        if (hydratedRef.current) {
+          const design = useDesignStore.getState();
+          if (design.activeDesignId && !useFactoryStore.getState().isReadOnly) {
+            void design.saveActiveProject(design.activeDesignId, useFactoryStore.getState().project);
+          }
+        }
         const projectRecipes = useFactoryStore.getState().project.recipes;
         if (projectRecipes.length > 0) {
           const { refreshed, migration } = await resolveProjectRecipes(manifestUrl, version, projectRecipes);
@@ -282,15 +289,21 @@ export function FactoryPlannerApp() {
     };
   }, [loadDatasetVersion, setDatasetError, setDatasetLoading, setDatasetManifest]);
 
-  // A plan is built on one pack (FactoryProject.addonSetId): whenever the open
-  // plan's pack and the loaded dataset disagree (boot, a tab switch, an
-  // arriving plan, the pack picker), load the plan's.
+  // A plan remembers its exact dataset version. Older plans fall back to their
+  // addon set, or the plain pack when they have neither field.
   useEffect(() => {
     if (!datasetManifest) return;
-    const wanted = datasetVersionForAddonSet(datasetManifest, projectAddonSetId);
-    if (!wanted || wanted.id === requestedDatasetVersionRef.current) return;
+    const wanted = datasetVersionForProject(datasetManifest, projectDatasetVersionId, projectAddonSetId);
+    if (!wanted) return;
+    if (wanted.id === requestedDatasetVersionRef.current && wanted.id === datasetVersionId) {
+      // The plan arrived after its dataset. Record the version without downloading it again.
+      if (!projectDatasetVersionId) {
+        useFactoryStore.getState().setProjectAddonSet(projectAddonSetId, wanted.id);
+      }
+      return;
+    }
     void loadDatasetVersion(wanted.id);
-  }, [datasetManifest, loadDatasetVersion, projectAddonSetId]);
+  }, [datasetManifest, datasetVersionId, loadDatasetVersion, projectAddonSetId, projectDatasetVersionId]);
 
   // Item names in the chosen language follow the loaded dataset.
   useEffect(() => {
@@ -302,7 +315,7 @@ export function FactoryPlannerApp() {
   const choosePack = useCallback((versionId: string) => {
     const state = useFactoryStore.getState();
     const version = state.datasetManifest?.versions.find((entry) => entry.id === versionId);
-    if (version) state.setProjectAddonSet(version.addonSet?.id);
+    if (version) state.setProjectAddonSet(version.addonSet?.id, version.id);
   }, []);
 
   useEffect(() => {

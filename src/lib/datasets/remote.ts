@@ -66,6 +66,23 @@ export function datasetVersionForAddonSet(
   return listSelectableDatasetVersions(manifest).find((version) => version.addonSet?.id === addonSetId);
 }
 
+/**
+ * A saved plan prefers its exact dataset version. Plans written before that
+ * field existed, and plans whose version is no longer offered, use the addon
+ * set fallback above.
+ */
+export function datasetVersionForProject(
+  manifest: DatasetManifest,
+  datasetVersionId: string | undefined,
+  addonSetId: string | undefined,
+): DatasetVersion | undefined {
+  if (datasetVersionId) {
+    const exact = listSelectableDatasetVersions(manifest).find((version) => version.id === datasetVersionId);
+    if (exact) return exact;
+  }
+  return datasetVersionForAddonSet(manifest, addonSetId);
+}
+
 /** What the pack picker calls a version: the pack, then its addons. */
 export function datasetVersionLabel(version: DatasetVersion): string {
   return version.addonSet ? `${version.gtnhVersion} + ${version.addonSet.label}` : version.gtnhVersion;

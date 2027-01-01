@@ -13,6 +13,7 @@ import { carryMachineVoltage, normalizeProjectHatchInputs } from "@/lib/solver/h
 import { create, type StateCreator, type StoreApi } from "zustand";
 import { createEmptyProject } from "@/examples";
 import type { DatasetManifest, RecipeDataset } from "@/lib/datasets";
+import { datasetVersionForProject } from "@/lib/datasets/remote";
 import {
   canonicalizeResourceHandleId,
   dedupeEdgeWires,
@@ -491,10 +492,10 @@ interface FactoryStore {
    * product drawers' typed amounts and reports machine counts. */
   setSolveMode: (solveMode: boolean) => void;
   /**
-   * Which pack the plan is built on: an addon set id, or undefined for the
-   * plain pack. The app loads the matching dataset when the plan is open.
+   * Which pack and exact dataset version the plan is built on. The app loads
+   * that version when the plan is open; older callers may omit the version.
    */
-  setProjectAddonSet: (addonSetId: string | undefined) => void;
+  setProjectAddonSet: (addonSetId: string | undefined, datasetVersionId?: string) => void;
   /** Pool mode: every resource is one shared pool, no wires needed. */
   setPoolMode: (poolMode: boolean) => void;
   createProductionGroup: (name?: string, parentId?: string) => string | undefined;
@@ -1051,7 +1052,11 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
   isReadOnly: false,
   loadViewedProject: (project) => {
     quietBoardSoundsFor(1500);
-    const nextProject = normalizeLoadedProject(project);
+    const nextProject = withCurrentDatasetVersion(
+      normalizeLoadedProject(project),
+      get().dataset,
+      get().datasetManifest,
+    );
     write({
       isReadOnly: true,
       project: nextProject,
@@ -1151,7 +1156,9 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
     // A plan ARRIVING (import, tab switch, setup open) is not an action;
     // its writes must not be mistaken for a giant paste and swept audibly.
     quietBoardSoundsFor(1500);
-    const nextProject = touchProject(normalizeLoadedProject(project));
+    const nextProject = touchProject(
+      withCurrentDatasetVersion(normalizeLoadedProject(project), get().dataset, get().datasetManifest),
+    );
     set({
       project: nextProject,
       selectedNodeId: nextProject.nodes[0]?.id,
@@ -1165,7 +1172,11 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
   },
   markHydratedProject: (project) => {
     quietBoardSoundsFor(1500);
-    const nextProject = normalizeLoadedProject(project);
+    const nextProject = withCurrentDatasetVersion(
+      normalizeLoadedProject(project),
+      get().dataset,
+      get().datasetManifest,
+    );
     write({
       isReadOnly: false,
       project: nextProject,
@@ -1221,7 +1232,7 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
   setDataset: (dataset) => {
     setPresentation((state) => ({
       dataset,
-      project: refreshProjectResourceIcons(state.project, dataset),
+      project: refreshProjectResourceIcons({ ...state.project, datasetVersionId: dataset.datasetVersionId }, dataset),
       recipeResourceHistory: refreshResourceHistoryIcons(state.recipeResourceHistory, dataset),
       recipeBrowserResource: state.recipeBrowserResource
         ? refreshBrowserResourceIcon(state.recipeBrowserResource, dataset)
@@ -2867,12 +2878,21 @@ export const useFactoryStore = create<FactoryStore>(withViewerGuard((set, get, w
       });
     });
   },
-  setProjectAddonSet: (addonSetId) => {
+  setProjectAddonSet: (addonSetId, datasetVersionId) => {
     set((state) => {
-      if ((state.project.addonSetId ?? undefined) === (addonSetId || undefined)) {
+      if (
+        (state.project.addonSetId ?? undefined) === (addonSetId || undefined) &&
+        (state.project.datasetVersionId ?? undefined) === (datasetVersionId || undefined)
+      ) {
         return state;
       }
-      return { project: touchProject({ ...state.project, addonSetId: addonSetId || undefined }) };
+      return {
+        project: touchProject({
+          ...state.project,
+          addonSetId: addonSetId || undefined,
+          datasetVersionId: datasetVersionId || undefined,
+        }),
+      };
     });
   },
   setSolveMode: (solveMode) => {
@@ -6537,6 +6557,18 @@ type IconResource = Pick<
   ResourceAmount,
   "kind" | "id" | "displayName" | "iconPath" | "iconAtlas" | "dominantColor"
 >;
+
+export function withCurrentDatasetVersion(
+  project: FactoryProject,
+  dataset: RecipeDataset | undefined,
+  manifest: DatasetManifest | undefined,
+): FactoryProject {
+  if (project.datasetVersionId || !dataset || !manifest) return project;
+  const wanted = datasetVersionForProject(manifest, project.datasetVersionId, project.addonSetId);
+  return wanted?.id === dataset.datasetVersionId
+    ? { ...project, datasetVersionId: wanted.id }
+    : project;
+}
 
 function refreshProjectResourceIcons(
   project: FactoryProject,

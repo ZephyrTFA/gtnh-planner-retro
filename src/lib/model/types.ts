@@ -780,10 +780,16 @@ export interface FactoryProject {
    */
   solveMode?: boolean;
   /**
+   * The exact dataset version this plan was saved with. Optional so plans from
+   * before this field existed still open through their addon set or the default pack.
+   */
+  datasetVersionId?: string;
+  /**
    * The addon set this plan is built on (a dataset's `addonSet.id`, such as
-   * "tst"); absent means the plain pack. Opening the plan loads that dataset,
-   * so its addon recipes and machines are there to search and swap. Part of
-   * the plan JSON, so it travels through export, import and sharing.
+   * "tst"); absent means the plain pack. Opening the plan uses this as the
+   * fallback when datasetVersionId is absent or unavailable, so its addon
+   * recipes and machines are there to search and swap. Part of the plan JSON,
+   * so it travels through export, import and sharing.
    */
   addonSetId?: string;
   /**

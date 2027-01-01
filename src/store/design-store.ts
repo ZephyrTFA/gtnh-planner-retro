@@ -74,7 +74,7 @@ import { noteLibraryDeletion } from "@/lib/library/library-deletes";
 import { leaveLibrary, openLibrary } from "@/lib/library/library-tab";
 import { leaveWelcomeTab } from "@/lib/welcome/welcome-tab";
 import type { EntryIcon, FactoryProject } from "@/lib/model/types";
-import { LOCAL_STORAGE_KEY, useFactoryStore } from "./factory-store";
+import { LOCAL_STORAGE_KEY, useFactoryStore, withCurrentDatasetVersion } from "./factory-store";
 
 export type DesignSaveState = "idle" | "saving" | "saved" | "error";
 
@@ -215,7 +215,11 @@ let canvasViewEdited = false;
 let landingCanvas = false;
 
 useFactoryStore.subscribe((state, previous) => {
-  if (state.project !== previous.project && !landingCanvas && isEditingInThisTab()) {
+  if (state.project === previous.project || landingCanvas) return;
+  // The dataset version is plan metadata. A background dataset load must not
+  // leave the saved plan without the version it actually uses.
+  const datasetVersionChanged = state.project.datasetVersionId !== previous.project.datasetVersionId;
+  if (datasetVersionChanged || isEditingInThisTab()) {
     canvasPlanEdited = true;
   }
 });
@@ -237,16 +241,22 @@ subscribeWorkspaceView(noteViewEdit);
  */
 function landOnDesign(
   set: (partial: Partial<DesignStore>) => void,
-  record: Pick<DesignRecord, "id" | "project" | "updatedAt">,
+  record: DesignRecord,
   rest?: Partial<DesignStore>,
 ) {
+  const factory = useFactoryStore.getState();
+  const project = withCurrentDatasetVersion(record.project, factory.dataset, factory.datasetManifest);
+  const nextRecord = project === record.project ? record : { ...record, project };
+  if (nextRecord !== record) {
+    void writeDesign(nextRecord).catch((error) => console.error("Design could not be saved.", error));
+  }
   beginDesignCameraHandover();
   // Remembered (reopened on the next visit) only once it has painted: a plan
   // that crashes the page while opening must not crash every later visit.
-  beginDesignOpening(record.id, () => writeActiveDesignId(record.id));
-  set({ ...rest, activeDesignId: record.id, publicView: undefined });
-  showProject(record.project, record.id);
-  canvasBase = { designId: record.id, updatedAt: record.updatedAt };
+  beginDesignOpening(nextRecord.id, () => writeActiveDesignId(nextRecord.id));
+  set({ ...rest, activeDesignId: nextRecord.id, publicView: undefined });
+  showProject(nextRecord.project, nextRecord.id);
+  canvasBase = { designId: nextRecord.id, updatedAt: nextRecord.updatedAt };
 }
 
 /**
@@ -603,9 +613,13 @@ export const useDesignStore = create<DesignStore>((set, get) => ({
 
     // A new plan starts on the pack the open one is built on: someone
     // planning with an addon keeps it without picking it again.
-    const { addonSetId } = useFactoryStore.getState().project;
+    const { addonSetId, datasetVersionId } = useFactoryStore.getState().project;
     const record = createDesignRecord(
-      { ...createEmptyProject(), ...(addonSetId ? { addonSetId } : {}) },
+      {
+        ...createEmptyProject(),
+        ...(addonSetId ? { addonSetId } : {}),
+        ...(datasetVersionId ? { datasetVersionId } : {}),
+      },
       UNTITLED_DESIGN_NAME,
     );
     await writeDesign(record);

@@ -15,6 +15,15 @@ describe("factory JSON import/export", () => {
     expect(parsed.metadata?.isDemo).toBe(true);
   });
 
+  it("round-trips the dataset version and accepts older plans without it", () => {
+    const project = { ...loadBiodieselDemoProject(), datasetVersionId: "stable-2.9.0-tst" };
+    const parsed = parseFactoryProjectJson(serializeFactoryProject(project));
+    expect(parsed.datasetVersionId).toBe("stable-2.9.0-tst");
+
+    const legacy = parseFactoryProjectJson(JSON.stringify({ ...project, datasetVersionId: undefined }));
+    expect(legacy.datasetVersionId).toBeUndefined();
+  });
+
   it("reports invalid JSON and invalid factory data", () => {
     expect(() => parseFactoryProjectJson("{")).toThrow(/Invalid JSON/);
     expect(() =>

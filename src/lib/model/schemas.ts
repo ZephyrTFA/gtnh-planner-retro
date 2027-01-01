@@ -625,6 +625,8 @@ export const factoryProjectSchema = z.object({
   assumeBoundaries: z.boolean().optional(),
   // Solve mode: product amounts are the question, machine counts the answer.
   solveMode: z.boolean().optional(),
+  // Exact dataset version saved with the plan; older plans may omit it.
+  datasetVersionId: z.string().min(1).max(100).optional(),
   // The addon set the plan is built on; absent means the plain pack.
   addonSetId: z.string().min(1).optional(),
   // Pool mode: every resource is shared, no wires needed.

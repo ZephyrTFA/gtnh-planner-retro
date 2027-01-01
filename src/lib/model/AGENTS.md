@@ -71,7 +71,8 @@ Types, Zod schemas, resource keys, recipe rules, and the load funnel
 cans to trash drawers, stored setup rules dropped, cross-form wires dropped). Unknown keys
 are stripped by the Zod schema on import, paste and server paths, not here; IndexedDB
 loads are not schema-parsed. Old plans must keep opening: add a migration rather than
-breaking a schema.
+breaking a schema. `datasetVersionId` is optional for that compatibility: new saves record
+the exact dataset, while opening prefers it and falls back to `addonSetId` or the default pack.
 
 The cross-form wire drop asks the card for a slot of the wire's kind, so it must ask
 `applyRecipeInputOverrides` too: a machine that bills an input the recipe never carried
