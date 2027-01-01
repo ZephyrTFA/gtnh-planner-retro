@@ -45,9 +45,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2027-01-01",
     headline: "Adds GTNH 2.9.3 and fixes card browsing",
     notes: [
-      "The game picker now includes GTNH 2.9.3 and updated addon packs.",
       "Power cards can show their generators from the recipe menu.",
-      "Mobile card resizing and imported recipe matching stay in sync when a plan changes.",
     ],
   },
   {
