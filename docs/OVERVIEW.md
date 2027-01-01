@@ -21,8 +21,9 @@ esbuild-bundled Web Workers (`tools/build-workers.mjs`, started through `src/lib
 ## Workflow 1: where the numbers come from (offline, about 30 min, Docker)
 
 `tools/dataset-pipeline/` runs a Forge mod (`gtnh-calc-oracle`) inside a real headless GTNH 2.9
-client. It reads every GregTech recipe map off `RecipeMap.ALL_RECIPE_MAPS`, plus NEI layouts,
-catalysts, multiblock configs and rendered icons. Node scripts then normalize that into the
+client. It reads every GregTech recipe map off `RecipeMap.ALL_RECIPE_MAPS`, plus Railcraft's
+Advanced Coke Oven recipe manager and fuel list, NEI layouts, catalysts, multiblock configs and
+rendered icons. Node scripts then normalize that into the
 `RecipeDataset`: `normalize-oracle-export.mjs`, then `build-resource-index.mjs` and
 `build-recipe-index.mjs` (250-recipe shards), then `normalize-fluid-icon-alpha.mjs`, then
 `build-icon-sheets.mjs` (dedupe by pixels, 64 icons per lossless WebP sheet). Output lands in

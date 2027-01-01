@@ -124,6 +124,7 @@ const oreDictionaryAlternativesByName = new Map();
 const oreDictionary = normalizeOreDictionary(findDomain("oreDictionary")?.entries ?? {});
 
 normalizeGregtech(findDomain("gregtech"));
+normalizeRailcraft(findDomain("railcraft"));
 normalizeCrafting(findDomain("crafting"));
 normalizeSmelting(findDomain("smelting"));
 normalizeThaumcraft(findDomain("thaumcraft"));
@@ -317,6 +318,112 @@ function normalizeGregtech(domain) {
   }
   setRecipeMapIcon(TANK_MACHINE_TYPE, tankIconFallback);
   overrideTankRecipeMapIcon();
+}
+
+function normalizeRailcraft(domain) {
+  const recipeMap = (domain?.recipeMaps ?? []).find((map) => map.id === "railcraft.blastfurnace");
+  if (!recipeMap) {
+    return;
+  }
+
+  const machineType = "Advanced Coke Oven";
+  const handlerId = "advanced-coke-oven";
+  const catalystResource = recipeMap.catalysts?.[0]?.resource;
+  const handlerResource = resourceAmount(catalystResource);
+  if (handlerResource) {
+    addResource(handlerResource);
+    if (!machineHandlerIcons.has(handlerId)) {
+      machineHandlerIcons.set(handlerId, { ...handlerResource, displayName: machineType });
+    }
+  }
+
+  recipeMaps.add(machineType);
+  setRecipeMapIcon(machineType, recipeMap.icon ?? catalystResource);
+  const mapIcon = recipeMapIcons.get(machineType);
+  if (mapIcon) {
+    recipeMapIcons.set(machineType, { ...mapIcon, displayName: machineType });
+  }
+
+  const fuels = (domain?.fuels ?? []).flatMap((entry) => {
+    const resource = resourceAmount(entry.resource);
+    const burnTime = positiveNumber(entry.burnTime, 0);
+    return resource && burnTime > 0 ? [{ resource, burnTime }] : [];
+  });
+  for (const fuel of fuels) {
+    addResource(fuel.resource);
+  }
+
+  for (const rawRecipe of recipeMap.recipes ?? []) {
+    const inputs = (rawRecipe.itemInputs ?? []).map((entry) => resourceAmount(entry)).filter(Boolean);
+    const outputs = (rawRecipe.itemOutputs ?? []).map((entry) => resourceAmount(entry)).filter(Boolean);
+    if (inputs.length === 0 || outputs.length === 0) {
+      continue;
+    }
+
+    const durationTicks = positiveInt(rawRecipe.durationTicks, 1);
+    const fuelInput = railcraftFuelInput(fuels, durationTicks);
+    if (fuelInput) {
+      inputs.push(fuelInput);
+    }
+    const stableId = stableRecipeId(recipeMap.id, {
+      inputs,
+      outputs,
+      durationTicks,
+      eut: 0,
+      specialValue: 0,
+    });
+
+    addRecipe({
+      id: recipeId("railcraft", recipeMap.id, stableId),
+      name: `${machineType}: ${resourceLabel(outputs[0])}`,
+      kind: "gregtech_machine",
+      category: "railcraft",
+      machineType,
+      minimumTier: "MV",
+      durationTicks,
+      eut: 0,
+      inputs,
+      outputs,
+      machineHandlers: [
+        {
+          id: handlerId,
+          label: machineType,
+          machineType,
+          minimumTier: "MV",
+          kind: "multiblock",
+        },
+      ],
+      notes:
+        "Exported from the game's Advanced Coke Oven recipes. Fuel use is averaged from each fuel's burn time.",
+      source: {
+        datasetVersionId,
+        recipeMap: machineType,
+        sourceMod: "Railcraft",
+        exporter: "gtnh-oracle",
+        rawRecipeId: `${recipeMap.id}:${stableId}`,
+      },
+      metadata: {
+        recipeMapId: recipeMap.id,
+        specialValue: 0,
+      },
+    });
+  }
+}
+
+function railcraftFuelInput(fuels, durationTicks) {
+  if (fuels.length === 0) {
+    return undefined;
+  }
+
+  // TileBlastFurnace spends five burn ticks per recipe tick. Each alternative
+  // carries its own amount so wiring a different fuel keeps the same heat budget.
+  const burnTicks = durationTicks * 5;
+  const alternatives = fuels.map(({ resource, burnTime }) => ({
+    ...resource,
+    amount: burnTicks / burnTime,
+  }));
+  const primary = alternatives.find((entry) => entry.id === "minecraft:coal") ?? alternatives[0];
+  return resourceAmount({ ...primary, alternatives });
 }
 
 /**

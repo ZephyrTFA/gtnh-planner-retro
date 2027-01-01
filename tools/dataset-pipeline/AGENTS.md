@@ -128,6 +128,9 @@ lists each dataset's `locales`. A version's source details come from its
 - Prefer data exported from NEI or the runtime over hand-written tables and fallbacks.
 - A missing recipe: check the raw oracle export first, then the mod source at the pack's
   exact GT tag.
+- Railcraft's Advanced Coke Oven comes from `RailcraftCraftingManager.blastFurnace`, not a
+  GregTech map. The oracle exports its recipes and `FuelPlugin` burn times; the normalizer
+  turns the latter into a fuel slot whose alternatives keep each fuel's burn-time ratio.
 - A map with one uncapped singleblock family carries no `machineHandlers` by design; a lone
   capped singleblock keeps its handler (below). A lone multiblock always keeps its handler:
   the app's fallback for a handler-less recipe is a singleblock named after the map.

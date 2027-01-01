@@ -19,6 +19,7 @@ import {
   getMachineParallelMultiplier,
   getMachineStructuralParallels,
 } from "@/lib/solver/machine-effects";
+import { getOverclockedRecipeStats } from "@/lib/solver/overclock";
 import {
   getRecipeCoilTierControl,
   getRecipeMachineConfigTierControls,
@@ -370,6 +371,9 @@ describe("curated machine table", () => {
         // gtPlusPlus.xmod.gregtech.common.tileentities.automation; not a
         // recipe-map machine, so the reference never covered it.
         "Auto Workbench",
+        // Railcraft's TileBlastFurnace, whose GTNH Advanced Coke Oven recipes
+        // and fuel list come from RailcraftCraftingManager.blastFurnace.
+        "Advanced Coke Oven",
         // MTEPreciseAssembler's dedicated precise mode has no speed/parallels bonus.
         "Precise Assembler",
         // kubatech's MTEExtremeEntityCrusher and MobHandlerLoader; the
@@ -697,6 +701,37 @@ describe("pipe casings", () => {
       "pipeCasing",
       "itemPipeCasing",
     ]);
+  });
+
+  it("keeps Railcraft's Advanced Coke Oven at one unoverclocked operation", () => {
+    const behaviour = getMachineBehaviour("Advanced Coke Oven");
+    const ctx = { tier: () => 0, value: () => 0, voltageTier: 4 };
+    expect(resolveOverclockSpec(behaviour, ctx)).toEqual(OVERCLOCK.none());
+    expect(resolveCoefficient(behaviour?.parallels, ctx, 1)).toBe(1);
+
+    const recipe = {
+      machineType: "Advanced Coke Oven",
+      minimumTier: "MV",
+      durationTicks: 20,
+      eut: 0,
+      machineHandlers: [
+        {
+          id: "advanced-coke-oven",
+          label: "Advanced Coke Oven",
+          machineType: "Advanced Coke Oven",
+          minimumTier: "MV",
+          kind: "multiblock",
+        },
+      ],
+    } as unknown as Recipe;
+    const stats = getOverclockedRecipeStats(recipe, {
+      overclockTier: "EV",
+      coilTier: undefined,
+      machineHandlerId: "advanced-coke-oven",
+      machineConfigTiers: {},
+    });
+    expect(stats).toMatchObject({ durationTicks: 20, eut: 0, overclockSteps: 0 });
+    expect(getMachineParallelMultiplier(recipe, {})).toBe(1);
   });
 });
 

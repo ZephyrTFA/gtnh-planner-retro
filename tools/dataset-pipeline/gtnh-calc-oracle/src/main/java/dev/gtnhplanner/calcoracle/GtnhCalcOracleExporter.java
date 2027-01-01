@@ -97,6 +97,7 @@ public final class GtnhCalcOracleExporter {
         domains.add(exportGregtech(adapters));
         domains.add(exportCrafting(adapters));
         domains.add(exportSmelting(adapters));
+        domains.add(exportRailcraft(adapters));
         domains.add(exportThaumcraft(adapters));
         domains.add(exportForestryBees(adapters));
         domains.add(exportIc2Crops(adapters));
@@ -333,6 +334,128 @@ public final class GtnhCalcOracleExporter {
         }
 
         return domain;
+    }
+
+    private Map<String, Object> exportRailcraft(List<Map<String, Object>> adapters) {
+        long started = System.currentTimeMillis();
+        Map<String, Object> domain = domain("railcraft");
+        List<Map<String, Object>> recipeMaps = new ArrayList<Map<String, Object>>();
+        List<Map<String, Object>> fuels = new ArrayList<Map<String, Object>>();
+        domain.put("recipeMaps", recipeMaps);
+        domain.put("fuels", fuels);
+        boolean present = isClassPresent("mods.railcraft.api.crafting.RailcraftCraftingManager");
+        if (!present) {
+            adapters.add(adapter("railcraft-coke-ovens", "not_present", false, 0, 0, started, null));
+            return domain;
+        }
+
+        try {
+            Object manager = readStaticField(
+                Class.forName("mods.railcraft.api.crafting.RailcraftCraftingManager"),
+                "blastFurnace"
+            );
+            List<Map<String, Object>> recipes = new ArrayList<Map<String, Object>>();
+            int index = 0;
+            for (Object rawRecipe : iterable(invokeBest(manager, "getRecipes", new Object[0]))) {
+                Map<String, Object> exported = railcraftBlastFurnaceRecipe(rawRecipe, index++);
+                if (exported != null) {
+                    recipes.add(exported);
+                }
+            }
+
+            Map<String, Object> exportedMap = map();
+            exportedMap.put("id", "railcraft.blastfurnace");
+            exportedMap.put("name", "Advanced Coke Oven");
+            exportedMap.put("sourceClass", "mods.railcraft.common.blocks.machine.alpha.TileBlastFurnace");
+            Map<String, Object> catalyst = railcraftAdvancedCokeOvenCatalyst();
+            if (catalyst != null) {
+                exportedMap.put("catalysts", Collections.singletonList(catalyst));
+                exportedMap.put("icon", catalyst.get("resource"));
+            }
+            exportedMap.put("recipes", recipes);
+            recipeMaps.add(exportedMap);
+            fuels.addAll(railcraftFuels(manager));
+
+            String status = recipes.isEmpty() ? "partial" : "computed";
+            String warning = recipes.isEmpty() ? "Railcraft's blast-furnace recipe manager was empty." : null;
+            adapters.add(adapter("railcraft-coke-ovens", status, true, 1, recipes.size(), started, warning));
+        } catch (Throwable t) {
+            adapters.add(adapter("railcraft-coke-ovens", "partial", true, 0, 0, started, t.toString()));
+        }
+        return domain;
+    }
+
+    private Map<String, Object> railcraftBlastFurnaceRecipe(Object rawRecipe, int index) {
+        Object inputValue = invokeBest(rawRecipe, "getInput", new Object[0]);
+        Object outputValue = invokeBest(rawRecipe, "getOutput", new Object[0]);
+        Number cookTime = asNumber(invokeBest(rawRecipe, "getCookTime", new Object[0]));
+        if (!(inputValue instanceof ItemStack) || !(outputValue instanceof ItemStack) || cookTime == null) {
+            return null;
+        }
+
+        ItemStack input = (ItemStack) inputValue;
+        ItemStack output = (ItemStack) outputValue;
+        Map<String, Object> inputResource = inputItemStack(input);
+        Map<String, Object> outputResource = itemStack(output);
+        if (inputResource == null || outputResource == null) {
+            return null;
+        }
+
+        Map<String, Object> exported = map();
+        exported.put(
+            "id",
+            sha1("railcraft.blastfurnace:" + index + ":" + stackKey(input) + ":" + stackKey(output) + ":" + cookTime)
+                .substring(0, 16)
+        );
+        exported.put("durationTicks", Integer.valueOf(Math.max(1, cookTime.intValue())));
+        exported.put("eut", Long.valueOf(0L));
+        exported.put("specialValue", Integer.valueOf(0));
+        exported.put("itemInputs", Collections.singletonList(inputResource));
+        exported.put("itemOutputs", Collections.singletonList(outputResource));
+        exported.put("fluidInputs", Collections.emptyList());
+        exported.put("fluidOutputs", Collections.emptyList());
+        return exported;
+    }
+
+    private List<Map<String, Object>> railcraftFuels(Object manager) throws Exception {
+        List<Map<String, Object>> fuels = new ArrayList<Map<String, Object>>();
+        Method getBurnTime = Class.forName("mods.railcraft.common.plugins.forge.FuelPlugin")
+            .getMethod("getBurnTime", ItemStack.class);
+        for (Object value : iterable(invokeBest(manager, "getFuels", new Object[0]))) {
+            if (!(value instanceof ItemStack)) {
+                continue;
+            }
+            ItemStack stack = (ItemStack) value;
+            Map<String, Object> resource = itemStack(stack);
+            Number burnTime = asNumber(getBurnTime.invoke(null, stack));
+            if (resource == null || burnTime == null || burnTime.intValue() <= 0) {
+                continue;
+            }
+            Map<String, Object> fuel = map();
+            fuel.put("resource", resource);
+            fuel.put("burnTime", Integer.valueOf(burnTime.intValue()));
+            fuels.add(fuel);
+        }
+        return fuels;
+    }
+
+    private Map<String, Object> railcraftAdvancedCokeOvenCatalyst() {
+        // EnumMachineAlpha.BLAST_FURNACE is metadata 12 in the pinned Railcraft.
+        ItemStack stack = registryStack("Railcraft:machine.alpha", 12);
+        Map<String, Object> resource = itemStack(stack);
+        if (resource == null) {
+            return null;
+        }
+        List<String> tooltip = tooltipLines(stack);
+        if (!tooltip.isEmpty()) {
+            resource.put("tooltip", tooltip);
+        }
+        Map<String, Object> catalyst = map();
+        catalyst.put("resource", resource);
+        catalyst.put("priority", Integer.valueOf(0));
+        catalyst.put("sourceClass", "mods.railcraft.common.blocks.machine.alpha.TileBlastFurnace");
+        catalyst.put("multiblock", Boolean.TRUE);
+        return catalyst;
     }
 
     private Map<String, Object> exportThaumcraft(List<Map<String, Object>> adapters) {

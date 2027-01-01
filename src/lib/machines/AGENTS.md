@@ -175,6 +175,8 @@ computes in float: replicate it.
   The Industrial Autoclave takes both (fluid pipe = EU discount, item pipe = parallels).
 - Coke Oven alias matches the brick oven too: no `cokeOvenSlices` control means no
   overclocks and one parallel.
+- Advanced Coke Oven is Railcraft's `TileBlastFurnace`: MV, 0 EU, one parallel and no
+  overclocks. Its recipes and fuel burn times come from the Railcraft oracle domain.
 - Steam: the 8 steam multis are table entries (8 parallels, no OC, shared pressure
   control); steam singleblocks are synthesized in `src/lib/model/recipe-rules.ts`. EU stays
   zero on steam cards; litres are billed instead, never both. A steam multiblock's `power`

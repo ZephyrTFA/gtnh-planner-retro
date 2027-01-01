@@ -883,3 +883,97 @@ describe("a chanced input (the Boldarnator's leaves, inputChances(1000))", () =>
     expect(normalize(leaves(1000)).recipes[0].id).toBe(normalize(leaves()).recipes[0].id);
   });
 });
+
+describe("Railcraft's Advanced Coke Oven", () => {
+  const brick = item("railcraft:machine.alpha@12", 1, "Advanced Coke Oven Brick");
+  const rawExport = {
+    domains: [
+      {
+        id: "railcraft",
+        fuels: [
+          { resource: item("minecraft:coal", 1, "Coal"), burnTime: 1600 },
+          { resource: item("minecraft:coal@1", 1, "Charcoal"), burnTime: 1600 },
+          { resource: item("railcraft:fuel.coke", 1, "Coal Coke"), burnTime: 3200 },
+        ],
+        recipeMaps: [
+          {
+            id: "railcraft.blastfurnace",
+            name: "Advanced Coke Oven",
+            icon: brick,
+            catalysts: [
+              {
+                resource: brick,
+                multiblock: true,
+                sourceClass: "mods.railcraft.common.blocks.machine.alpha.TileBlastFurnace",
+              },
+            ],
+            recipes: [
+              {
+                id: "aco-log",
+                durationTicks: 20,
+                eut: 0,
+                itemInputs: [item("minecraft:log", 1, "Oak Log")],
+                itemOutputs: [item("minecraft:coal@1", 1, "Charcoal")],
+                fluidInputs: [],
+                fluidOutputs: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  let dataset;
+
+  beforeAll(() => {
+    dataset = normalize(rawExport);
+  });
+
+  it("exports the machine's own recipes without the basic oven's creosote", () => {
+    const [recipe] = dataset.recipes;
+    expect(recipe).toMatchObject({
+      name: "Advanced Coke Oven: Charcoal",
+      machineType: "Advanced Coke Oven",
+      minimumTier: "MV",
+      durationTicks: 20,
+      eut: 0,
+    });
+    expect(recipe.outputs).toEqual([expect.objectContaining({ id: "minecraft:coal@1", amount: 1 })]);
+    expect(dataset.recipeMaps).toContain("Advanced Coke Oven");
+  });
+
+  it("turns burn times into a fuel slot with per-fuel ratios", () => {
+    const [recipe] = dataset.recipes;
+    const fuel = recipe.inputs.find((input) => input.id === "minecraft:coal");
+    expect(fuel.amount).toBeCloseTo(0.0625, 10);
+    expect(fuel.alternatives.find((entry) => entry.id === "railcraft:fuel.coke").amount).toBeCloseTo(0.5, 10);
+    expect(dataset.resources.some((resource) => resource.id === "railcraft:fuel.coke")).toBe(true);
+  });
+
+  it("gives the card a real multiblock handler and the brick's art", () => {
+    const [recipe] = dataset.recipes;
+    expect(recipe.machineHandlers).toEqual([
+      expect.objectContaining({
+        id: "advanced-coke-oven",
+        machineType: "Advanced Coke Oven",
+        minimumTier: "MV",
+        kind: "multiblock",
+      }),
+    ]);
+    expect(dataset.machineHandlerIcons).toContainEqual(
+      expect.objectContaining({
+        familyId: "advanced-coke-oven",
+        resource: expect.objectContaining({
+          id: "railcraft:machine.alpha@12",
+          displayName: "Advanced Coke Oven",
+        }),
+      }),
+    );
+    expect(dataset.recipeMapIcons).toContainEqual(
+      expect.objectContaining({
+        recipeMap: "Advanced Coke Oven",
+        resource: expect.objectContaining({ displayName: "Advanced Coke Oven" }),
+      }),
+    );
+  });
+});

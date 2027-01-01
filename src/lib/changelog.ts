@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.13.3",
+    date: "2027-01-01",
+    headline: "Adds the Railcraft Advanced Coke Oven",
+    notes: [
+      "The Advanced Coke Oven now appears with its recipes and fuel consumption.",
+    ],
+  },
+  {
     version: "1.13.2",
     date: "2027-01-01",
     headline: "Fixes community plan links",

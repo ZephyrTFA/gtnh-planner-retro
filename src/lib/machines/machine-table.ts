@@ -1658,6 +1658,12 @@ const MACHINES: Record<string, MachineBehaviour> = {
     },
     note: msg("Eternal coils are needed for more than 15 slices."),
   },
+  "Advanced Coke Oven": {
+    // Railcraft's TileBlastFurnace has no EU hatches or overclocks and runs one
+    // recipe at a time. Its separate fuel slot is exported with the recipes.
+    overclock: OVERCLOCK.none(),
+    parallels: 1,
+  },
 
   // MTEMassFabricator, in-game "Matter Fabrication CPU" (dataset map
   // gtpp.recipe.matterfab2 is named "Matter Fabricator"): setEuModifier(0.8F)
