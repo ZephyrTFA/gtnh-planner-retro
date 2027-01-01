@@ -40,7 +40,8 @@ The board must stay smooth with 100+ cards on weak PCs.
 - Recipe card: 19 cells wide by default, 40px port rows, machine picture between the rails
   (flex-1, 96px, at least 2 rows tall). The card frame is an inset shadow, not a border.
   `CardResizer` writes an optional grid-snapped `size` on release; clearing it restores the natural
-  footprint. `parentId` attaches one card to another; dropping beside a card attaches it and dragging
+  footprint. Resize grips stay above card content and port controls so a resize never becomes a
+  drag. `parentId` attaches one card to another; dropping beside a card attaches it and dragging
   it clear detaches it. The prospective parent gets a dashed `attachment-target` ring during the
   drag. A new attachment's wire stays visible during the drag; a detaching wire stays hidden until
   the drop. `attachedEdgeIds` hides their wires without removing them from the solve.

@@ -34,7 +34,8 @@ export function CardResizer({
         borderRadius: 0,
         backgroundColor: "#22d3ee",
         border: "1px solid #0e7490",
-        zIndex: 10,
+        // Card content and port controls must not steal the grip's pointer.
+        zIndex: 50,
       }}
       onResize={(_, params) => onResizeDraft?.(params)}
       onResizeEnd={(_, params) =>
