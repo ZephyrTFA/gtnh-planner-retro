@@ -74,7 +74,7 @@ expandSharedMachines -> expandPool (Pool) -> expandCrossFormEdges (cell <-> flui
    -> equilibrium.ts     iterative: the DIAGNOSIS (capability, clog names, "one wire fixes it")
    -> equations-core.ts  BUILD: the LP books, machine counts given
    -> solve-mode.ts      SOLVE and POOL: machine counts are the unknowns
-   -> power-report.ts, balances, verdicts
+   -> eu-power.ts, power-report.ts, balances, verdicts
 ```
 
 The doctrine is one sentence: if it would fail in the game, it fails in the planner; otherwise

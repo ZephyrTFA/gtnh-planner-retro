@@ -45,6 +45,7 @@ import {
   hasCardPowerReport,
   isPowerStalled,
 } from "./power-report";
+import { getEuPowerNode, withEuPowerInput } from "./eu-power";
 import {
   getRuntimeCalculationOutputs,
   runtimeCalculationWarning,
@@ -175,19 +176,21 @@ export function calculateThroughput(
     }
 
     const nodeRecipe = applyRecipeInputOverrides(recipe, node);
-    const effectiveRecipe = applyMachineHandlerToRecipe(nodeRecipe, node);
-    const overclockedRecipe = getOverclockedRecipeStats(nodeRecipe, node);
-    const runtimeVariant = selectRuntimeCalculationVariant(effectiveRecipe, node);
-    const runtimeOutputs = getRuntimeCalculationOutputs(effectiveRecipe, node);
+    const hasPowerReport = hasCardPowerReport(nodeRecipe, node);
+    const powerNode = recipe.power || !hasPowerReport ? node : getEuPowerNode(project, node);
+    const effectiveRecipe = applyMachineHandlerToRecipe(nodeRecipe, powerNode);
+    const overclockedRecipe = getOverclockedRecipeStats(nodeRecipe, powerNode);
+    const runtimeVariant = selectRuntimeCalculationVariant(effectiveRecipe, powerNode);
+    const runtimeOutputs = getRuntimeCalculationOutputs(effectiveRecipe, powerNode);
     const machineParallelMultiplier =
-      runtimeVariant?.parallel ?? getMachineParallelMultiplier(effectiveRecipe, node);
+      runtimeVariant?.parallel ?? getMachineParallelMultiplier(effectiveRecipe, powerNode);
     // A build the game would refuse to start produces nothing - GT has no
     // slow mode - but it is a machine at 0%, not a blank card: rates stay
     // nameplate so ports and wires keep their shape, and the equilibrium pins
     // the node to zero the same way a bare slot does. The card's power cell
     // is what says why.
-    const powerReport = hasCardPowerReport(nodeRecipe, node)
-      ? getNodePowerReport(nodeRecipe, node)
+    const powerReport = hasPowerReport
+      ? getNodePowerReport(nodeRecipe, powerNode)
       : undefined;
     const powerStall = powerReport && isPowerStalled(powerReport) ? powerReport : undefined;
     const operationRatePerSecond =
@@ -195,8 +198,9 @@ export function calculateThroughput(
       overclockedRecipe.durationTicks;
     const inputs: FlowRecord = {};
     const outputs: FlowRecord = {};
+    const solverRecipe = withEuPowerInput(nodeRecipe, powerNode, overclockedRecipe);
 
-    for (const input of nodeRecipe.inputs) {
+    for (const input of solverRecipe.inputs) {
       if (!isRecipeInputConsumed(input)) {
         continue;
       }
@@ -219,7 +223,7 @@ export function calculateThroughput(
         getChanceMultiplier(effectiveRecipe, output) *
         (runtimeOutputs
           ? 1
-          : getMachineOutputMultiplier(effectiveRecipe, node, output, overclockedRecipe.tier)) *
+          : getMachineOutputMultiplier(effectiveRecipe, powerNode, output, overclockedRecipe.tier)) *
         operationRatePerSecond;
       addFlow(outputs, output, amountPerSecond);
     }

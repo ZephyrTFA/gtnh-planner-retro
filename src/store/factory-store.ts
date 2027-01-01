@@ -67,6 +67,7 @@ import {
   TRASH_ANY_RESOURCE_ID,
 } from "@/lib/model/trash";
 import { optimizeMachineCountsForProject } from "@/lib/solver/machine-count-optimizer";
+import { withEuPowerInput } from "@/lib/solver/eu-power";
 import {
   BOARD_GRID,
   BOARD_WINDOW_DEFAULT_SIZE,
@@ -5736,13 +5737,13 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
     const sourceMatches = sourceStorage
       ? sourceStorage.kind === edge.resourceKind && sourceStorage.resourceId === edge.resourceId
       : sourceNode && sourceRecipe &&
-        applyRecipeInputOverrides(sourceRecipe, sourceNode).outputs.some((output) =>
+        withEuPowerInput(applyRecipeInputOverrides(sourceRecipe, sourceNode), sourceNode).outputs.some((output) =>
           resourceMatchesInput({ kind: edge.resourceKind, id: edge.resourceId }, output),
         );
     const targetMatches = targetStorage
       ? targetStorage.kind === target.kind && targetStorage.resourceId === target.resourceId
       : targetNode && targetRecipe &&
-        applyRecipeInputOverrides(targetRecipe, targetNode).inputs.some((input) =>
+        withEuPowerInput(applyRecipeInputOverrides(targetRecipe, targetNode), targetNode).inputs.some((input) =>
           isRecipeInputConsumed(input) &&
           resourceMatchesInput({ kind: target.kind, id: target.resourceId }, input),
         );
@@ -5760,7 +5761,10 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
     if (!sourceNode || !sourceRecipe) {
       return false;
     }
-    const effectiveSourceRecipe = applyRecipeInputOverrides(sourceRecipe, sourceNode);
+    const effectiveSourceRecipe = withEuPowerInput(
+      applyRecipeInputOverrides(sourceRecipe, sourceNode),
+      sourceNode,
+    );
     return effectiveSourceRecipe.outputs.some((output) =>
       resourceMatchesInput({ kind: edge.resourceKind, id: edge.resourceId }, output),
     );
@@ -5779,7 +5783,7 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
 
   if (sourceStorage && targetRecipe) {
     const effectiveTargetRecipe = targetNode
-      ? applyRecipeInputOverrides(targetRecipe, targetNode)
+      ? withEuPowerInput(applyRecipeInputOverrides(targetRecipe, targetNode), targetNode)
       : targetRecipe;
     return (
       edge.resourceKind === sourceStorage.kind &&
@@ -5794,7 +5798,7 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
 
   if (sourceRecipe && targetStorage) {
     const effectiveSourceRecipe = sourceNode
-      ? applyRecipeInputOverrides(sourceRecipe, sourceNode)
+      ? withEuPowerInput(applyRecipeInputOverrides(sourceRecipe, sourceNode), sourceNode)
       : sourceRecipe;
     return (
       edge.resourceKind === targetStorage.kind &&
@@ -5809,8 +5813,14 @@ function isFactoryEdgeStillValid(project: FactoryProject, edge: FactoryEdge): bo
     return false;
   }
 
-  const effectiveSourceRecipe = applyRecipeInputOverrides(sourceRecipe, sourceNode);
-  const effectiveTargetRecipe = applyRecipeInputOverrides(targetRecipe, targetNode);
+  const effectiveSourceRecipe = withEuPowerInput(
+    applyRecipeInputOverrides(sourceRecipe, sourceNode),
+    sourceNode,
+  );
+  const effectiveTargetRecipe = withEuPowerInput(
+    applyRecipeInputOverrides(targetRecipe, targetNode),
+    targetNode,
+  );
 
   return (
     effectiveSourceRecipe.outputs.some((output) =>
@@ -5880,7 +5890,7 @@ function buildEdgeBetweenNodes(
 
   if (sourceStorage && targetRecipe && selectedResource) {
     const effectiveTargetRecipe = targetNode
-      ? applyRecipeInputOverrides(targetRecipe, targetNode)
+      ? withEuPowerInput(applyRecipeInputOverrides(targetRecipe, targetNode), targetNode)
       : targetRecipe;
     const matchedInput = effectiveTargetRecipe.inputs.find(
       (input) =>
@@ -5907,7 +5917,7 @@ function buildEdgeBetweenNodes(
 
   if (sourceRecipe && targetStorage && selectedResource) {
     const effectiveSourceRecipe = sourceNode
-      ? applyRecipeInputOverrides(sourceRecipe, sourceNode)
+      ? withEuPowerInput(applyRecipeInputOverrides(sourceRecipe, sourceNode), sourceNode)
       : sourceRecipe;
     const matchedOutput = effectiveSourceRecipe.outputs.find((output) =>
       resourceMatchesInput(sourceStorageResource(targetStorage), output),
@@ -5950,17 +5960,19 @@ function buildEdgeBetweenNodes(
     };
   }
 
+  const effectiveSourceRecipe = withEuPowerInput(sourceRecipe, sourceNode);
+  const effectiveTargetRecipe = withEuPowerInput(targetRecipe, targetNode);
   const matchedOutput = selectedResource
-    ? sourceRecipe.outputs.find(
+    ? effectiveSourceRecipe.outputs.find(
         (output) =>
           output.kind === selectedResource.kind &&
           output.id === selectedResource.id &&
-          targetRecipe.inputs.some(
+          effectiveTargetRecipe.inputs.some(
             (input) => isRecipeInputConsumed(input) && resourceMatchesInput(output, input),
           ),
       )
-    : sourceRecipe.outputs.find((output) =>
-        targetRecipe.inputs.some(
+    : effectiveSourceRecipe.outputs.find((output) =>
+        effectiveTargetRecipe.inputs.some(
           (input) => isRecipeInputConsumed(input) && resourceMatchesInput(output, input),
         ),
       );
@@ -5989,7 +6001,10 @@ function getExplicitTargetInput(
   },
 ): Recipe["inputs"][number] | undefined {
   const targetHandle = parseResourceHandleId(selectedResource.targetHandle);
-  const targetRecipeWithOverrides = applyRecipeInputOverrides(targetRecipe, targetNode);
+  const targetRecipeWithOverrides = withEuPowerInput(
+    applyRecipeInputOverrides(targetRecipe, targetNode),
+    targetNode,
+  );
   const indexedInput =
     targetHandle?.side === "input" && targetHandle.slotIndex !== undefined
       ? targetRecipeWithOverrides.inputs[targetHandle.slotIndex]
@@ -6031,8 +6046,10 @@ function buildCompatibleEdgesBetweenNodes(
       if (!targetRecipe) {
         continue;
       }
-      sourceRecipe.outputs.forEach((output, outputIndex) => {
-        targetRecipe.inputs.forEach((input, inputIndex) => {
+      const effectiveSourceRecipe = withEuPowerInput(sourceRecipe, source.node);
+      const effectiveTargetRecipe = withEuPowerInput(targetRecipe, target.node);
+      effectiveSourceRecipe.outputs.forEach((output, outputIndex) => {
+        effectiveTargetRecipe.inputs.forEach((input, inputIndex) => {
           if (!isRecipeInputConsumed(input) || !resourceMatchesInput(output, input)) {
             return;
           }

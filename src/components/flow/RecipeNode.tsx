@@ -55,6 +55,7 @@ import {
   type NodeSteamReport,
 } from "@/lib/solver/power-report";
 import { isMultiblockRecipe } from "@/lib/solver/power";
+import { withEuPowerInput } from "@/lib/solver/eu-power";
 import {
   energyHatchTypeExistsAtTier,
   getEnergyHatchType,
@@ -420,11 +421,15 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
       projectNode,
       overclockedStats.tier,
     );
-    const overclockedRecipe = {
-      ...displayRecipe,
-      ...adjustedRecipe,
-      ...overclockedStats,
-    };
+    const overclockedRecipe = withEuPowerInput(
+      {
+        ...displayRecipe,
+        ...adjustedRecipe,
+        ...overclockedStats,
+      },
+      projectNode,
+      overclockedStats,
+    );
 
     const cropSeedResource =
       cropProductionControls.length > 0
@@ -608,7 +613,11 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
             section,
             node,
             recipe: sectionRecipe,
-            display: { ...sectionEffective, ...adjusted, ...stats },
+            display: withEuPowerInput(
+              { ...sectionEffective, ...adjusted, ...stats },
+              node,
+              stats,
+            ),
             powerReport: drawsEu && hasCardPowerReport(sectionNodeRecipe, node) ? getNodePowerReport(sectionNodeRecipe, node) : undefined,
             steamReport: !drawsEu ? getNodeSteamReport(sectionNodeRecipe, node) : undefined,
           };
@@ -720,7 +729,9 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
             : {}),
         }
       : verdict;
-  const powerStalled = powerReport !== undefined && powerReport.state !== "ok";
+  const powerStalled =
+    result?.powerStalled === true ||
+    (result === undefined && powerReport !== undefined && powerReport.state !== "ok");
   // A steam build refuses a recipe over its voltage cap; the solver stalls it.
   const steamGate = steamReport ? describeSteamGate(steamReport) : undefined;
   // The picture window's art: the workbook render for a multiblock, the

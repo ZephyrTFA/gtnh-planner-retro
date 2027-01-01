@@ -112,3 +112,7 @@ The verdict and ring-diagnosis code lives in `src/components/flow/` (`node-verdi
 
 `overclock.ts` and `hatch-input.ts` live here; the rules are in
 `src/lib/machines/AGENTS.md`. Steam litres: `getNodeSteamReport` in `power-report.ts`.
+
+- `eu-power.ts` adds an optional EU input only to electric recipes. Build derives the machine's
+  typed EU/t budget from incoming generator nameplate output; Solve leaves generator counts to the
+  LP. POWER is excluded from the ordinary material balances.

@@ -160,6 +160,11 @@ export function calculateEffectiveBalances(
 
     const utilization = clampUtilization(node.utilization);
     for (const input of Object.values(node.inputs)) {
+      // POWER stays out of the resource books entirely: EU is not an item,
+      // and the INPUTS/OUTPUTS lists are the plan's material boundary.
+      if (input.kind === "power") {
+        continue;
+      }
       addBalanceConsumption(
         balances,
         {

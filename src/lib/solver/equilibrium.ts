@@ -2,6 +2,7 @@ import { applyRecipeInputOverrides } from "../model/recipe-input-overrides";
 import { isRecipeInputConsumed, makeResourceKey, resourceMatchesInput } from "../model/resources";
 import { getStorageRoles, isDrainRole } from "../model/storage-role";
 import { collectTrashNodeIds } from "../model/trash";
+import { getEuPowerNode, withEuPowerInput } from "./eu-power";
 import type {
   FactoryProject,
   FactoryStorage,
@@ -2596,9 +2597,18 @@ export function getEdgeTargetDemandKey(
   const edgeResource = { kind: edge.resourceKind, id: edge.resourceId };
   const effectiveTargetRecipe =
     targetNode && targetRecipe ? applyRecipeInputOverrides(targetRecipe, targetNode) : undefined;
-  const input = effectiveTargetRecipe?.inputs.find(
+  let input = effectiveTargetRecipe?.inputs.find(
     (entry) => isRecipeInputConsumed(entry) && resourceMatchesInput(edgeResource, entry),
   );
+  if (!input && edge.resourceKind === "power" && edge.resourceId === "eu" && targetNode && targetRecipe) {
+    const poweredRecipe = withEuPowerInput(
+      applyRecipeInputOverrides(targetRecipe, targetNode),
+      getEuPowerNode(project, targetNode),
+    );
+    input = poweredRecipe.inputs.find(
+      (entry) => isRecipeInputConsumed(entry) && resourceMatchesInput(edgeResource, entry),
+    );
+  }
 
   return input ? makeResourceKey(input.kind, input.id) : undefined;
 }

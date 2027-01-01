@@ -18,6 +18,7 @@ import type {
 import { TICKS_PER_SECOND } from "@/lib/model/types";
 import { getOverclockedRecipeStats } from "./overclock";
 import { getMachineOutputMultiplier, getMachineParallelMultiplier } from "./machine-effects";
+import { withEuPowerInput } from "./eu-power";
 
 const EPSILON = 0.000001;
 const STORAGE_BUS_PREFIX = "storage-bus:";
@@ -1262,6 +1263,11 @@ function buildGraphContext(project: FactoryProject): GraphContext {
     ]),
   );
   const diagnostics: string[] = [];
+  const euPowerWiredNodeIds = new Set(
+    project.edges
+      .filter((edge) => edge.resourceKind === "power" && edge.resourceId === "eu")
+      .map((edge) => edge.target),
+  );
   const ratePlans = new Map<string, RatePlan>();
   const adjacency = new Map<EndpointId, EndpointId[]>();
   const incomingSuppliersByNodeResource = new Map<string, Supplier[]>();
@@ -1272,7 +1278,10 @@ function buildGraphContext(project: FactoryProject): GraphContext {
 
   for (const node of project.nodes) {
     adjacency.set(node.id, []);
-    ratePlans.set(node.id, buildRatePlan(node, recipesById.get(node.recipeId)));
+    ratePlans.set(
+      node.id,
+      buildRatePlan(node, recipesById.get(node.recipeId), euPowerWiredNodeIds.has(node.id)),
+    );
   }
   for (const storageKey of new Set(storageResourceById.values())) {
     adjacency.set(storageBusId(storageKey), []);
@@ -1357,7 +1366,11 @@ function buildGraphContext(project: FactoryProject): GraphContext {
   };
 }
 
-function buildRatePlan(node: FactoryNode, recipe: Recipe | undefined): RatePlan {
+function buildRatePlan(
+  node: FactoryNode,
+  recipe: Recipe | undefined,
+  euPowerWired = false,
+): RatePlan {
   if (!recipe) {
     return {
       node,
@@ -1384,6 +1397,9 @@ function buildRatePlan(node: FactoryNode, recipe: Recipe | undefined): RatePlan 
   const nodeRecipe = applyRecipeInputOverrides(recipe, node);
   const effectiveRecipe = applyMachineHandlerToRecipe(nodeRecipe, node);
   const overclockedRecipe = getOverclockedRecipeStats(nodeRecipe, node);
+  const solverRecipe = euPowerWired
+    ? withEuPowerInput(nodeRecipe, node, overclockedRecipe)
+    : nodeRecipe;
   const machineParallelMultiplier = getMachineParallelMultiplier(effectiveRecipe, node);
   const operationRatePerMachine =
     (node.parallel * machineParallelMultiplier * TICKS_PER_SECOND) /
@@ -1391,7 +1407,7 @@ function buildRatePlan(node: FactoryNode, recipe: Recipe | undefined): RatePlan 
   const inputs = new Map<ResourceKey, number>();
   const outputs = new Map<ResourceKey, number>();
 
-  for (const input of nodeRecipe.inputs) {
+  for (const input of solverRecipe.inputs) {
     if (!isRecipeInputConsumed(input)) {
       continue;
     }
@@ -1414,7 +1430,7 @@ function buildRatePlan(node: FactoryNode, recipe: Recipe | undefined): RatePlan 
     effectiveRecipe,
     inputs,
     outputs,
-    inputDefinitions: nodeRecipe.inputs.filter(isRecipeInputConsumed),
+    inputDefinitions: solverRecipe.inputs.filter(isRecipeInputConsumed),
     enabled: true,
     valid: true,
   };

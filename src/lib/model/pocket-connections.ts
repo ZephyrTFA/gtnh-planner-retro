@@ -10,6 +10,7 @@ import {
 import { applyMachineHandlerToRecipe } from "./recipe-rules";
 import { applyMachineOutputMultipliers } from "../solver/machine-effects";
 import { getOverclockedRecipeStats } from "../solver/overclock";
+import { withEuPowerInput } from "../solver/eu-power";
 
 /**
  * Helpers over board (pocket) membership, plus the effective recipe a card
@@ -33,10 +34,14 @@ export function getEffectiveNodeRecipe(recipe: Recipe, node: FactoryNode): Recip
     node,
     overclockedStats.tier,
   );
-  return {
-    ...effectiveRecipe,
-    ...adjustedRecipe,
-  };
+  return withEuPowerInput(
+    {
+      ...effectiveRecipe,
+      ...adjustedRecipe,
+    },
+    node,
+    overclockedStats,
+  );
 }
 
 export function isPocketId(project: FactoryProject, id: string): boolean {

@@ -77,6 +77,8 @@ The board must stay smooth with 100+ cards on weak PCs.
   section a multiblock card has no hatch chip and falls back to the tier dial, which
   writes `overclockTier` while the solver runs the hatches, so the voltage the player
   picks changes only the label.
+- Electric cards expose an optional EU input rail through `withEuPowerInput`. The store's
+  connection matchers use the same effective recipe, so a generator wire is accepted and kept.
 
 ## Drawers (StorageNode)
 

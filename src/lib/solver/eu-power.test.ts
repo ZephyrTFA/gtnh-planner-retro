@@ -1,0 +1,236 @@
+import { describe, expect, it } from "vitest";
+import {
+  PROJECT_SCHEMA_VERSION,
+  type FactoryNode,
+  type FactoryProject,
+  type Recipe,
+} from "@/lib/model/types";
+import { calculateThroughput } from "./throughput";
+import { useFactoryStore } from "@/store/factory-store";
+
+function machineRecipe(): Recipe {
+  return {
+    id: "machine",
+    name: "Machine",
+    machineType: "Test Machine",
+    minimumTier: "LV",
+    durationTicks: 20,
+    eut: 32,
+    inputs: [],
+    outputs: [{ kind: "item", id: "dust", amount: 1, displayName: "Dust" }],
+  };
+}
+
+function generatorRecipe(id: string, euPerSecond: number): Recipe {
+  return {
+    id,
+    name: id,
+    kind: "custom",
+    machineType: "Generator",
+    minimumTier: "NONE",
+    durationTicks: 20,
+    eut: 0,
+    inputs: [{ kind: "fluid", id: "fuel", amount: 10, displayName: "Fuel" }],
+    outputs: [{ kind: "power", id: "eu", amount: euPerSecond, displayName: "EU", byproduct: true }],
+    power: { sourceId: "test-generator", euPerTick: euPerSecond / 20, stats: [] },
+  };
+}
+
+function node(id: string, recipeId: string): FactoryNode {
+  return {
+    id,
+    recipeId,
+    machineCount: 1,
+    parallel: 1,
+    overclockTier: "LV",
+    enabled: true,
+    position: { x: 0, y: 0 },
+  };
+}
+
+function wire(
+  source: string,
+  target: string,
+  resourceKind: "fluid" | "item" | "power",
+  resourceId: string,
+) {
+  return { id: `${source}-${target}-${resourceKind}`, source, target, resourceKind, resourceId };
+}
+
+function project(over: Partial<FactoryProject>): FactoryProject {
+  return {
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+    id: "eu-power-test",
+    name: "EU power test",
+    recipes: [],
+    nodes: [],
+    edges: [],
+    fuelProfiles: [],
+    ...over,
+  } as FactoryProject;
+}
+
+describe("EU generator wiring", () => {
+  it("solves generator count and fuel from the EU demanded by machines", () => {
+    const result = calculateThroughput(
+      project({
+        solveMode: true,
+        recipes: [machineRecipe(), generatorRecipe("gen", 320)],
+        nodes: [node("machine", "machine"), node("gen", "gen")],
+        storages: [
+          { id: "fuel", kind: "fluid", resourceId: "fuel", position: { x: 0, y: 0 } },
+          {
+            id: "product",
+            kind: "item",
+            resourceId: "dust",
+            position: { x: 0, y: 0 },
+            targetPerSecond: 2,
+          },
+        ],
+        edges: [
+          wire("fuel", "gen", "fluid", "fuel"),
+          wire("gen", "machine", "power", "eu"),
+          wire("machine", "product", "item", "dust"),
+        ],
+      }),
+      { generatedAt: "fixed" },
+    );
+
+    expect(result.nodes.machine.theoreticalMachinesRequired).toBeCloseTo(2, 5);
+    expect(result.nodes.gen.theoreticalMachinesRequired).toBeCloseTo(4, 5);
+    expect(result.nodes.gen.inputs["fluid:fuel"]?.amountPerSecond).toBeCloseTo(40, 4);
+    expect(result.nodes.machine.inputs["power:eu"]?.amountPerSecond).toBeCloseTo(1280, 4);
+    expect(result.resources["power:eu"]).toBeUndefined();
+  });
+
+  it("leaves an unwired machine without an EU input flow", () => {
+    const result = calculateThroughput(
+      project({
+        recipes: [machineRecipe()],
+        nodes: [node("machine", "machine")],
+        storages: [{ id: "product", kind: "item", resourceId: "dust", position: { x: 0, y: 0 } }],
+        edges: [wire("machine", "product", "item", "dust")],
+      }),
+      { generatedAt: "fixed" },
+    );
+
+    expect(result.nodes.machine.inputs["power:eu"]).toBeUndefined();
+    expect(result.nodes.machine.utilization).toBeCloseTo(1, 5);
+  });
+
+  it("shares one generator across multiple machines", () => {
+    const result = calculateThroughput(
+      project({
+        solveMode: true,
+        recipes: [machineRecipe(), generatorRecipe("gen", 320)],
+        nodes: [node("machine-a", "machine"), node("machine-b", "machine"), node("gen", "gen")],
+        storages: [
+          { id: "fuel", kind: "fluid", resourceId: "fuel", position: { x: 0, y: 0 } },
+          {
+            id: "product-a",
+            kind: "item",
+            resourceId: "dust",
+            position: { x: 0, y: 0 },
+            targetPerSecond: 1,
+          },
+          {
+            id: "product-b",
+            kind: "item",
+            resourceId: "dust",
+            position: { x: 0, y: 0 },
+            targetPerSecond: 1,
+          },
+        ],
+        edges: [
+          wire("fuel", "gen", "fluid", "fuel"),
+          wire("gen", "machine-a", "power", "eu"),
+          wire("gen", "machine-b", "power", "eu"),
+          wire("machine-a", "product-a", "item", "dust"),
+          wire("machine-b", "product-b", "item", "dust"),
+        ],
+      }),
+      { generatedAt: "fixed" },
+    );
+
+    expect(result.nodes.gen.theoreticalMachinesRequired).toBeCloseTo(4, 5);
+    expect(result.nodes["machine-a"].inputs["power:eu"]?.amountPerSecond).toBeCloseTo(640, 4);
+    expect(result.nodes["machine-b"].inputs["power:eu"]?.amountPerSecond).toBeCloseTo(640, 4);
+  });
+
+  it.each([
+    { name: "voltage tier", euPerSecond: 640, stalled: true },
+    { name: "amperage", euPerSecond: 2560, stalled: true },
+    { name: "sufficient supply", euPerSecond: 10240, stalled: false },
+  ])("respects $name in Build mode", ({ euPerSecond, stalled }) => {
+    const recipe: Recipe = {
+      id: "lcr",
+      name: "LCR",
+      machineType: "Large Chemical Reactor",
+      minimumTier: "HV",
+      durationTicks: 400,
+      eut: 480,
+      inputs: [],
+      outputs: [{ kind: "item", id: "dust", amount: 1, displayName: "Dust" }],
+    };
+    const result = calculateThroughput(
+      project({
+        recipes: [recipe, generatorRecipe("gen", euPerSecond)],
+        nodes: [
+          { ...node("machine", "lcr"), overclockTier: "MV", energyHatches: 1 },
+          node("gen", "gen"),
+        ],
+        storages: [
+          { id: "fuel", kind: "fluid", resourceId: "fuel", position: { x: 0, y: 0 } },
+          {
+            id: "product",
+            kind: "item",
+            resourceId: "dust",
+            position: { x: 0, y: 0 },
+            drainMode: "trash",
+          },
+        ],
+        edges: [
+          wire("fuel", "gen", "fluid", "fuel"),
+          wire("gen", "machine", "power", "eu"),
+          wire("machine", "product", "item", "dust"),
+        ],
+      }),
+      { generatedAt: "fixed" },
+    );
+
+    expect(result.nodes.machine.powerStalled).toBe(stalled);
+    if (stalled) {
+      expect(result.nodes.machine.utilization).toBe(0);
+    } else {
+      expect(result.nodes.machine.utilization).toBeGreaterThan(0);
+      expect(result.nodes.machine.inputs["power:eu"]?.amountPerSecond).toBeGreaterThan(0);
+    }
+  });
+
+  it("connects a generator EU output to a machine EU input", () => {
+    useFactoryStore.getState().setProject(
+      project({
+        recipes: [machineRecipe(), generatorRecipe("gen", 320)],
+        nodes: [node("machine", "machine"), node("gen", "gen")],
+      }),
+    );
+    useFactoryStore.getState().connectNodes("gen", "machine", {
+      kind: "power",
+      id: "eu",
+      displayName: "EU",
+      sourceHandle: "output:power:eu",
+      targetHandle: "input:power:eu",
+    });
+
+    expect(useFactoryStore.getState().project.edges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: "gen",
+          target: "machine",
+          resourceKind: "power",
+          resourceId: "eu",
+        }),
+      ]),
+    );
+  });
+});

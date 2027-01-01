@@ -8,6 +8,10 @@
 - A power card's unlock chip is the tier of the controller's own recipe.
 - EU is a wireable resource. The EU-per-unit rate display never splits energy between a
   recipe's outputs (`src/lib/model/rate-unit.ts`).
+- A generator-to-machine EU wire is optional. `solver/eu-power.ts` synthesizes an optional EU
+  input only for electric recipes; unwired machines keep their ordinary hatch behavior. In Build,
+  incoming nameplate EU/s becomes a typed EU/t budget so the existing voltage-tier and amperage
+  rules apply. Solve leaves generator counts to the LP. POWER stays out of the material balances.
 - Coolant cells are ports; the vacuum freezer is a placed machine, not built in.
 - "Free" inputs (`FREE_INPUT_ITEM_IDS`) are never consumed or wired.
 - Tooltips can lie (the ECE's lubricant line) and the workbook can be wrong (MOX rods);

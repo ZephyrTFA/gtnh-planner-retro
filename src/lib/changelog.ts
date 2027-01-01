@@ -43,9 +43,11 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     version: "1.9.1",
     date: "2026-12-31",
-    headline: "Adds attachment priority and master labels",
+    headline: "Adds attachment priority, master labels, and EU generator wiring",
     notes: [
       "Cards attach to suppliers, then consumers, then other cards, and attached cards show their master's name.",
+      "Wire a generator's EU output to one or more machines to solve its machine count and fuel draw, respecting voltage and amperage limits.",
+      "The EU wire is optional and does not appear as a board input.",
     ],
   },
   {
