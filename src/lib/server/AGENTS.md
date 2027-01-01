@@ -7,9 +7,9 @@ the engine (`src/lib/dataset-engine/engine.ts`) runs in a Web Worker (`dataset.w
 the dataset files from `/datasets/gtnh/` through `browser-source.ts`, and answers the
 request paths the old `/api/datasets/*` routes did (`requests.ts`).
 `src/lib/server/dataset-query.ts` is a shim that runs the same engine in Node for tests.
-Community UI remains dormant while `ONLINE_FEATURES` is false. Its Worker routes use the separate
-`COMMUNITY_DB` database and reuse the hosted account sessions. The `HOSTED_PLANS_ENABLED` account and
-plan client uses the planner Worker API instead.
+Community UI is controlled by `ONLINE_FEATURES`. Its Worker routes use the separate `COMMUNITY_DB`
+database and reuse the hosted account sessions. The `HOSTED_PLANS_ENABLED` account and plan client
+uses the planner Worker API instead.
 
 ## Recipe queries (dataset-engine/engine.ts)
 

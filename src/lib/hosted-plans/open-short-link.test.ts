@@ -16,7 +16,7 @@ vi.mock("@/store/design-store", () => ({
   useDesignStore: { getState: () => ({ importProjectAsDesign: mocks.importProject }) },
 }));
 
-import { openHostedPlan, openHostedPlanFromAddress } from "./open-short-link";
+import { isHostedPlanShortId, openHostedPlan, openHostedPlanFromAddress } from "./open-short-link";
 
 const project = {
   schemaVersion: 1,
@@ -53,5 +53,18 @@ describe("hosted short links", () => {
     await openHostedPlanFromAddress();
     expect(mocks.getShared).toHaveBeenCalledWith("abcdefghijkl");
     expect(window.location.search).toBe("?lang=zh_cn");
+  });
+
+  it("leaves a community post id for the community arrival loader", async () => {
+    const id = "4e472cac-7539-47be-8450-242ad656b9e2";
+    window.history.replaceState(null, "", `/?plan=${id}`);
+    await openHostedPlanFromAddress();
+    expect(mocks.getShared).not.toHaveBeenCalled();
+    expect(window.location.search).toBe(`?plan=${id}`);
+  });
+
+  it("distinguishes hosted short ids from community UUIDs", () => {
+    expect(isHostedPlanShortId("abcdefghijkl")).toBe(true);
+    expect(isHostedPlanShortId("4e472cac-7539-47be-8450-242ad656b9e2")).toBe(false);
   });
 });

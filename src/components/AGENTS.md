@@ -107,7 +107,10 @@ The board has its own notes in `flow/AGENTS.md`, the Pool worksheet in `pool/AGE
 ## Hosted plans
 
 - `HOSTED_PLANS_ENABLED` is independent of `ONLINE_FEATURES`; enabling the Worker-backed account
-  and plan API must not enable the dormant Supabase community hub.
+  and plan API must not enable the community hub.
+- `FactoryPlannerApp` dispatches the shared `plan` parameter by id shape: hosted short ids use
+  `open-short-link.ts`, while community post ids use the public community viewer when
+  `ONLINE_FEATURES` is enabled.
 - The plan bar's Save action uses the active design id. A create conflict falls back to updating
   that plan, and a successful save copies its `/?plan=<shortId>` link to the clipboard.
 - `src/lib/hosted-plans/open-short-link.ts` captures the arrival parameter at module load,

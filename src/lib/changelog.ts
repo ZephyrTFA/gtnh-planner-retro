@@ -41,6 +41,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.13.2",
+    date: "2027-01-01",
+    headline: "Fixes community plan links",
+    notes: [
+      "Another author's shared plan now opens in a read-only viewer.",
+      "The community hub is available from the Library and Welcome tabs.",
+    ],
+  },
+  {
     version: "1.13.1",
     date: "2027-01-01",
     headline: "Fixes EU drawer overclocking",

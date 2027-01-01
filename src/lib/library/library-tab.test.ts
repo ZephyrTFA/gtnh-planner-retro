@@ -35,6 +35,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.doUnmock("@/lib/site");
   delete (globalThis as { window?: unknown }).window;
 });
 
@@ -79,6 +80,10 @@ describe("library tab", () => {
   });
 
   it("shows the library instead of community views when there is no community", async () => {
+    vi.doMock("@/lib/site", async (original) => ({
+      ...(await original<typeof import("@/lib/site")>()),
+      ONLINE_FEATURES: false,
+    }));
     const library = await visit(local, session);
     library.openLibrary({ kind: "public", search: "@someone" });
     expect(library.readLibraryTabState().view).toEqual({ kind: "all" });

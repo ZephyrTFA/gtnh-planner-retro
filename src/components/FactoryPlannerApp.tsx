@@ -29,7 +29,7 @@ import { recordResourceTrend, resetResourceTrends } from "@/lib/resource-trends"
 import { RIGHT_PANEL_MIN_WIDTH, useWorkspaceView, writeWorkspaceView } from "@/lib/workspace-view";
 import { openCommunityPost } from "@/lib/community/open-post";
 import { openPlanCodeFromAddress } from "@/lib/open-plan-code";
-import { openHostedPlanFromAddress } from "@/lib/hosted-plans/open-short-link";
+import { isHostedPlanShortId, openHostedPlanFromAddress } from "@/lib/hosted-plans/open-short-link";
 import { retryPendingPostFollows } from "@/lib/community/post-follow";
 import { forgetSharedPlanId, readSharedPlanId, syncSharedPlanAddress } from "@/lib/community/shared-link";
 import { useIsCompactViewport } from "@/lib/compact-view";
@@ -183,15 +183,18 @@ export function FactoryPlannerApp() {
       void hydrateDesigns()
         .then(async () => {
           try {
-            if (!ONLINE_FEATURES && HOSTED_PLANS_ENABLED) {
-              await openHostedPlanFromAddress();
-            }
-            // Own posts open for editing; everyone else's opens for viewing.
-            // Community posts need the community; a static site has none.
-            const sharedPlanId = ONLINE_FEATURES ? readSharedPlanId() : undefined;
-            if (sharedPlanId) {
+            // Hosted short ids and community post ids share the `plan` parameter.
+            // Dispatch by the id shape so enabling both APIs does not make either
+            // loader consume the other's link.
+            const sharedPlanId = readSharedPlanId();
+            if (sharedPlanId && (ONLINE_FEATURES || (HOSTED_PLANS_ENABLED && isHostedPlanShortId(sharedPlanId)))) {
               try {
-                await openCommunityPost({ id: sharedPlanId });
+                if (HOSTED_PLANS_ENABLED && isHostedPlanShortId(sharedPlanId)) {
+                  await openHostedPlanFromAddress();
+                } else if (ONLINE_FEATURES) {
+                  // Own posts open for editing; everyone else's opens for viewing.
+                  await openCommunityPost({ id: sharedPlanId });
+                }
               } finally {
                 // Release the arrival guard, then set the address explicitly:
                 // React may already have run the viewer's address effect.

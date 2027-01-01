@@ -26,8 +26,7 @@ others built, vote, and open any shared plan directly in the editor.
    `npx wrangler d1 execute gtnh-planner-community --remote --file migrations/community/0001_community.sql`.
 3. Bind that database as `COMMUNITY_DB` in `wrangler.jsonc` and add the community
    rate-limit bindings.
-4. Keep `ONLINE_FEATURES` false until the hub UI and routes have been verified;
-   set it to true when enabling the hub.
+4. Set `ONLINE_FEATURES` to true to enable the hub UI and community arrival links.
 
 The planner's existing `DB` and `PLANS` bindings remain unchanged. Community
 routes reuse the hosted account sessions rather than creating a second login system.

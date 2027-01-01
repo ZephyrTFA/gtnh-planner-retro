@@ -9,6 +9,10 @@ import { getSharedHostedPlan } from "./client";
 
 const SHORT_ID = /^[A-Za-z0-9]{12}$/;
 
+export function isHostedPlanShortId(value: string): boolean {
+  return SHORT_ID.test(value);
+}
+
 let arrivalHostedPlanId: string | undefined = (() => {
   try {
     return new URLSearchParams(window.location.search).get("plan") || undefined;
@@ -30,7 +34,7 @@ export async function openHostedPlan(shortId: string): Promise<void> {
 export async function openHostedPlanFromAddress(): Promise<void> {
   const shortId = arrivalHostedPlanId ?? currentHostedPlanId();
   arrivalHostedPlanId = undefined;
-  if (!shortId || !SHORT_ID.test(shortId)) {
+  if (!shortId || !isHostedPlanShortId(shortId)) {
     return;
   }
   clearHostedPlanAddress();

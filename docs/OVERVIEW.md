@@ -146,9 +146,9 @@ edits saves them as "name (conflict copy)" instead of losing anything. Every arr
 (import, paste, `#p=gtnh1.<deflate-raw base64url>` link, community copy, hosted revision) opens as a
 new design; nothing overwrites the open one.
 
-Supabase community features are dormant while `ONLINE_FEATURES` is false (`src/lib/site.ts`), so
-posted setups are off. The separate hosted account and library sync use the Worker API; plans still
-share as links, which need nothing.
+The community hub and the separate hosted account and library sync use the Worker API. Hosted short
+links and community post links share the `plan` parameter; the arrival dispatcher sends each id to
+the right loader, and another author's community post opens in a read-only viewing session.
 
 ## Workflow 6: ship
 

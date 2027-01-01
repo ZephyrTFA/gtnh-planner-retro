@@ -68,7 +68,8 @@ inherits the open one's pack. Picking a pack never edits a read-only plan.
 The browser's plan of record remains IndexedDB. With hosted accounts enabled, `startLibrarySync`
 reconciles it with the Worker's `/api/library` routes; pulled designs appear in the existing Library.
 The plan bar's Save action uses the active design id for create-or-update, and `?plan=<shortId>`
-opens a public copy as a new design. D1 stores ownership, plan metadata, library metadata, folders,
+opens a public copy as a new design. A community post's UUID in the same parameter opens its public
+viewing session instead. D1 stores ownership, plan metadata, library metadata, folders,
 short IDs and revision rows, while R2 stores each revision's JSON. Owner-only revision reads use
 `GET /api/plans/:id/revisions` and `GET /api/plans/:id/revisions/:revision`; opening one follows
 the same new-design rule as every other arriving plan.
