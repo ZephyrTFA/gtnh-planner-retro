@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.13.0",
+    date: "2027-01-01",
+    headline: "Remembers plan datasets",
+    notes: [
+      "Plans now save the exact dataset version they use.",
+    ],
+  },
+  {
     version: "1.12.0",
     date: "2027-01-01",
     headline: "Adds hosted plan history",
