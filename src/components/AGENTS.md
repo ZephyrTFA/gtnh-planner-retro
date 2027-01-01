@@ -113,6 +113,8 @@ The board has its own notes in `flow/AGENTS.md`, the Pool worksheet in `pool/AGE
 - `src/lib/hosted-plans/open-short-link.ts` captures the arrival parameter at module load,
   validates the fetched project, opens it as a NEW design, and removes the parameter. Safe mode
   does not auto-open it.
+- With hosted accounts enabled, `startLibrarySync` reconciles IndexedDB with `/api/library`.
+  Pulled designs appear in the existing Library, and `DesignTabs` shows the sync status.
 
 ## Shared UI behaviour
 

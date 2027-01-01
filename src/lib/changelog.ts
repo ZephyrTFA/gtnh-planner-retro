@@ -41,6 +41,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.11.0",
+    date: "2027-01-01",
+    headline: "Syncs your library across devices",
+    notes: [
+      "Signed-in plans and collections now sync through your account.",
+    ],
+  },
+  {
     version: "1.10.0",
     date: "2027-01-01",
     headline: "Adds GTNH 2.9.3, card fixes, and hosted plans",

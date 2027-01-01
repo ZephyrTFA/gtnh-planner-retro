@@ -1,7 +1,7 @@
 import "../src/lib/zod-config";
 import { handleAuth, isAuthPath, type AuthEnv } from "./auth";
 import { handlePlans, isPlanPath } from "./plans";
-import type { R2Bucket } from "./r2";
+import { handleLibrary, isLibraryPath, type LibraryEnv } from "./library";
 import {
   API_HEADERS,
   DEFAULT_SITE_ORIGIN,
@@ -29,7 +29,7 @@ export type { RateLimiter } from "./http";
 /**
  * The request-form half of the site's server code: `POST /api/request` files
  * the "Send a request" form as an issue on the private GitHub repository.
- * Authentication and hosted plans live in auth.ts and plans.ts.
+ * Authentication and hosted plans live in auth.ts and plans.ts; library sync lives in library.ts.
  *
  * wrangler.jsonc routes only /api/* here first (`run_worker_first`); every
  * page, script and dataset file is a static asset served without running this
@@ -44,11 +44,8 @@ export type { RateLimiter } from "./http";
  * echoed in a response or a log, and no address is logged.
  */
 
-export interface Env extends AuthEnv {
+export interface Env extends AuthEnv, LibraryEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  PLANS: R2Bucket;
-  PLAN_LIMIT_PER_IP: RateLimiter;
-  PLAN_LIMIT_GLOBAL: RateLimiter;
   /** Per sender, keyed on CF-Connecting-IP. */
   REQUEST_LIMIT_PER_IP: RateLimiter;
   /** For the whole site, whoever sends. */
@@ -100,6 +97,9 @@ export async function handle(request: Request, env: Env, fetchImpl: typeof fetch
   const { pathname } = new URL(request.url);
   if (isAuthPath(pathname)) {
     return handleAuth(request, env, fetchImpl);
+  }
+  if (isLibraryPath(pathname)) {
+    return handleLibrary(request, env);
   }
   if (isPlanPath(pathname)) {
     return handlePlans(request, env);

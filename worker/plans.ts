@@ -28,7 +28,7 @@ const MAX_PLAN_BODY_BYTES = MAX_PLAN_JSON_BYTES + 4096;
 const SHORT_ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const PLAN_ID = /^[A-Za-z0-9-]{1,100}$/;
 
-interface PlanRow {
+export interface PlanRow {
   id: string;
   owner_id: string;
   short_id: string;
@@ -132,7 +132,7 @@ async function parseWrite(
   return project ? { data: parsed.data, project } : fail("invalid");
 }
 
-function parseProject(value: unknown): FactoryProject | null {
+export function parseProject(value: unknown): FactoryProject | null {
   try {
     return normalizeProjectFuelProfiles(factoryProjectSchema.parse(value));
   } catch {
@@ -173,7 +173,7 @@ function meta(row: PlanRow): HostedPlanMeta {
   };
 }
 
-async function readProject(env: PlanEnv, row: PlanRow): Promise<FactoryProject | null> {
+export async function readProject(env: PlanEnv, row: PlanRow): Promise<FactoryProject | null> {
   const revision = await env.DB.prepare(
     "SELECT object_key FROM plan_revisions WHERE plan_id = ? AND revision = ?",
   )

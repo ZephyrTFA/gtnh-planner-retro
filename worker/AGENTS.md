@@ -1,4 +1,4 @@
-# Request, auth and plan Worker (worker/index.ts, worker/request.ts, worker/auth.ts, worker/plans.ts)
+# Request, auth, plan and library Worker (worker/index.ts, worker/request.ts, worker/auth.ts, worker/plans.ts, worker/library.ts)
 
 The site's server code. `index.ts` is the entry and exports the handler only (the
 runtime refuses a main module with any other named export). `POST /api/request` takes the Help menu's "Send a request"
@@ -8,7 +8,9 @@ The D1-backed authentication routes are in `auth.ts`, with their schema in
 `src/lib/requests/auth-schema.ts` and migration in `migrations/0001_auth.sql`.
 Hosted plan routes are in `plans.ts`, with their schema in
 `src/lib/requests/plan-schema.ts` and migration in `migrations/0002_plans.sql`.
-Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`,
+Library sync routes are in `library.ts`, with schemas in `src/lib/requests/library-schema.ts` and
+migration in `migrations/0003_library.sql`.
+Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`, `worker/library.test.ts`,
 `src/components/RequestDialog.test.tsx`, `tools/security-headers.test.mjs`.
 
 ## Only /api/* runs code
@@ -20,8 +22,8 @@ Tests: `worker/request.test.ts`, `worker/auth.test.ts`, `worker/plans.test.ts`,
   missing file fetched by script) may still reach the script; `wrangler dev` serves those
   from the 404 page without running it. Either way the script hands anything outside
   /api/* straight back to `env.ASSETS`; keep that branch free of work.
-- Under /api/* only `POST /api/request`, the `/api/auth/*` routes and the `/api/plans/*` routes
-  do anything; other paths answer 404, other methods 405, without touching GitHub or D1.
+- Under /api/* only `POST /api/request`, the `/api/auth/*`, `/api/plans/*` and `/api/library/*`
+  routes do anything; other paths answer 404, other methods 405, without touching GitHub or D1.
 
 ## Checks, cheapest first
 
@@ -41,6 +43,12 @@ Plan writes require the session cookie and validate the complete factory-project
 writing. D1 stores ownership, metadata, short IDs and revision rows; R2 stores each revision's
 JSON under `plans/<plan-id>/<revision>`. `GET /api/plans/shared/<short-id>` is public, while the
 other plan routes require their owner's session. Deletes are soft deletes.
+
+Library routes use the same plan rows and R2 revisions. `library_design_meta` stores icon, folder,
+closed, favorite, order and community-link metadata; `library_folders` stores collections. The
+library PUT delegates plan creation and revision writes to `handlePlans`, then stamps the metadata.
+The existing browser sync engine reconciles those rows with IndexedDB, including tombstones and
+later-writer-wins conflict responses.
 
 ## The issue
 
@@ -65,8 +73,8 @@ other plan routes require their owner's session. Deletes are soft deletes.
 - Vars in `wrangler.jsonc`: `SITE_ORIGIN`, `GITHUB_REPO`. The Turnstile widget's allowed
   hostnames must include the site's.
 - D1: `wrangler.jsonc` binds the provisioned `gtnh-planner-retro` database as `DB`. Authentication
-  uses it for users and sessions; plan routes use it for metadata and revisions. Apply migrations
-  with `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
+  uses it for users and sessions; plan and library routes use it for metadata and revisions. Apply
+  migrations with `npx wrangler d1 migrations apply gtnh-planner-retro --remote`. The maintainer's untracked
   `cloudflare-deploy.env` stores a scoped D1 read/write token as `D1_KEY`; use it as
   `CLOUDFLARE_API_TOKEN` for `npx wrangler d1 ...`.
 - R2: the `gtnh-planner-retro` bucket is bound as `PLANS` for plan JSON. The deploy token can
@@ -75,8 +83,9 @@ other plan routes require their owner's session. Deletes are soft deletes.
   `kind:feature`, `kind:recipe-data`, `kind:other`.
 - Rate limits are the `ratelimits` bindings. The request form uses 3 a minute per address
   and 20 a minute for the site; authentication uses separate 10-a-minute and 60-a-minute
-  allowances; plans use 20-a-minute and 120-a-minute allowances. Cloudflare counts them per
-  location, so they brake floods rather than count exactly.
+  allowances; plans use 20-a-minute and 120-a-minute allowances. Library sync uses separate
+  120-a-minute and 600-a-minute allowances because it pushes each changed design separately.
+  Cloudflare counts them per location, so they brake floods rather than count exactly.
 
 ## Running it locally
 

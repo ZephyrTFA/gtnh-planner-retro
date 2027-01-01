@@ -1,5 +1,5 @@
 // Cloudflare Workers static assets: the static export in out/, plus one small
-// Worker (worker/index.ts, logic in worker/request.ts, auth.ts and plans.ts).
+// Worker (worker/index.ts, logic in worker/request.ts, auth.ts, plans.ts and library.ts).
 //
 // Only /api/* may run code. Static asset requests are free and unmetered, and
 // leave nothing for a third party to run up, so run_worker_first names /api/*
@@ -53,7 +53,10 @@
     { "name": "AUTH_LIMIT_GLOBAL", "namespace_id": "4104", "simple": { "limit": 60, "period": 60 } },
     // Plan reads and writes have their own allowances, separate from authentication.
     { "name": "PLAN_LIMIT_PER_IP", "namespace_id": "4105", "simple": { "limit": 20, "period": 60 } },
-    { "name": "PLAN_LIMIT_GLOBAL", "namespace_id": "4106", "simple": { "limit": 120, "period": 60 } }
+    { "name": "PLAN_LIMIT_GLOBAL", "namespace_id": "4106", "simple": { "limit": 120, "period": 60 } },
+    // Library sync pushes each changed design separately, so it has its own allowance.
+    { "name": "LIBRARY_LIMIT_PER_IP", "namespace_id": "4107", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIBRARY_LIMIT_GLOBAL", "namespace_id": "4108", "simple": { "limit": 600, "period": 60 } }
   ],
   "routes": [{ "pattern": "gtnhplanretro.tfaluc.com", "custom_domain": true }],
   "workers_dev": false,

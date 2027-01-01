@@ -1,8 +1,8 @@
 # Dataset engine and dormant server code (src/lib/dataset-engine, src/lib/server)
 
 The client is a static export with no Next.js server. The Cloudflare Worker in `worker/`
-handles `/api/request`, the D1-backed `/api/auth/*` routes and the D1/R2-backed `/api/plans/*`
-routes. Recipe search runs in the browser:
+handles `/api/request`, the D1-backed `/api/auth/*` routes and the D1/R2-backed `/api/plans/*` and
+`/api/library/*` routes. Recipe search runs in the browser:
 the engine (`src/lib/dataset-engine/engine.ts`) runs in a Web Worker (`dataset.worker.ts`), reads
 the dataset files from `/datasets/gtnh/` through `browser-source.ts`, and answers the
 request paths the old `/api/datasets/*` routes did (`requests.ts`).

@@ -64,8 +64,8 @@ import {
  * REFUSED (too large, not valid, library full) is not sent again until it
  * changes.
  *
- * WHY SO CAREFUL: every push rewrites the WHOLE plan on a small Supabase
- * instance. Pushing after every autosave, or resending refused plans on
+ * WHY SO CAREFUL: every push rewrites the WHOLE plan on a small account
+ * database. Pushing after every autosave, or resending refused plans on
  * every poll, is enough load to stall the database.
  */
 

@@ -65,14 +65,15 @@ inherits the open one's pack. Picking a pack never edits a read-only plan.
 
 ## Hosted plan API (worker/plans.ts)
 
-The browser's plan of record remains IndexedDB. The Worker exposes `/api/plans`; the plan bar's
-Save action uses the active design id for create-or-update, and `?plan=<shortId>` opens a public
-copy as a new design. D1 stores ownership, metadata, short IDs and revision rows, while R2 stores
-each revision's JSON.
+The browser's plan of record remains IndexedDB. With hosted accounts enabled, `startLibrarySync`
+reconciles it with the Worker's `/api/library` routes; pulled designs appear in the existing Library.
+The plan bar's Save action uses the active design id for create-or-update, and `?plan=<shortId>`
+opens a public copy as a new design. D1 stores ownership, plan metadata, library metadata, folders,
+short IDs and revision rows, while R2 stores each revision's JSON.
 
 ## Account sync (src/lib/library/library-sync.ts)
 
-- The Supabase instance is small. Pushes wait for 5 s of quiet (30 s max while editing,
+- The account database is small. Pushes wait for 5 s of quiet (30 s max while editing,
   at once when the tab hides). Only a LOCAL change schedules a push, judged by
   `libraryChangeSignature`, never by array identity; a run never schedules the next one.
 - A design the server refused is not resent until its stamp moves. Names are clipped to

@@ -8,11 +8,12 @@ document is the map those areas sit on, not the rules.
 
 One Next.js app in `output: "export"` mode (`next.config.ts`): `npm run build` writes a folder
 of static files in `out/`. The only code that runs on a server is one Cloudflare Worker for the
-request form, authentication and hosted plans (`worker/`, and only for `/api/*`). The Worker has
+request form, authentication, hosted plans and library sync (`worker/`, and only for `/api/*`). The Worker has
 provisioned D1 (`DB`) and R2 (`PLANS`) bindings. Authentication uses D1 for users and sessions;
-`worker/plans.ts` uses D1 for plan metadata, revisions and short IDs, and R2 for plan JSON. The
-static client keeps its plan of record in IndexedDB, while its Save action and `?plan=` arrival
-loader use that hosted API. Everything else,
+`worker/plans.ts` uses D1 for plan metadata, revisions and short IDs, and R2 for plan JSON.
+`worker/library.ts` exposes the library contract over those same plan rows and revisions. The
+static client keeps its plan of record in IndexedDB, while its Save action, library sync and `?plan=`
+arrival loader use that hosted API. Everything else,
 recipe search, the LP solve, wire routing, auto-arrange, runs in the visitor's browser, in four
 esbuild-bundled Web Workers (`tools/build-workers.mjs`, started through `src/lib/worker-url.ts`):
 `dataset`, `solve-books`, `grid-route`, `arrange`.
@@ -146,7 +147,8 @@ edits saves them as "name (conflict copy)" instead of losing anything. Every arr
 nothing overwrites the open one.
 
 Supabase community features are dormant while `ONLINE_FEATURES` is false (`src/lib/site.ts`), so
-accounts and posted setups are off; plans still share as links, which need nothing.
+posted setups are off. The separate hosted account and library sync use the Worker API; plans still
+share as links, which need nothing.
 
 ## Workflow 6: ship
 
