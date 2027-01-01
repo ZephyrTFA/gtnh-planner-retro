@@ -2997,19 +2997,7 @@ export function FactoryFlow() {
     };
     const edgeBundles = getEdgeBundles(project, project.edges, result.edges, ceilingFor);
     const endpointOffsets = getEdgeEndpointOffsets(project);
-    const attachedEdgeIdsInProject = attachedEdgeIds(project);
-    const hiddenAttachmentEdgeIds = new Set(attachedEdgeIdsInProject);
-    if (isNodeDragging && attachmentDragTarget) {
-      // An attached wire is hidden at rest, but the wire for the attachment
-      // being previewed stays visible until the drop commits the parent.
-      for (const edge of project.edges) {
-        if (!attachedEdgeIdsInProject.has(edge.id)) continue;
-        const isPreview =
-          (activelyDraggedNodeIds.has(edge.source) && edge.target === attachmentDragTarget) ||
-          (activelyDraggedNodeIds.has(edge.target) && edge.source === attachmentDragTarget);
-        if (isPreview) hiddenAttachmentEdgeIds.delete(edge.id);
-      }
-    }
+    const hiddenAttachmentEdgeIds = attachedEdgeIds(project);
     // The solver reports storage-bound edges at the producer's full-speed
     // rate on purpose - that is the mechanism that lets drawers absorb
     // surplus. For display we want what actually flows in: the producer's
@@ -3423,12 +3411,10 @@ export function FactoryFlow() {
     );
   }, [
     activeFlowResourceKey,
-    attachmentDragTarget,
     boardView.fixedEdgeWidth,
     anyLineMode,
     speedColorMode,
     layoutVersion,
-    isNodeDragging,
     pocketSummaries,
     pocketView,
     project,

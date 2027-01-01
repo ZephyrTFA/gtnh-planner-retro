@@ -42,8 +42,8 @@ The board must stay smooth with 100+ cards on weak PCs.
   `CardResizer` writes an optional grid-snapped `size` on release; clearing it restores the natural
   footprint. `parentId` attaches one card to another; dropping beside a card attaches it and dragging
   it clear detaches it. The prospective parent gets a dashed `attachment-target` ring during the
-  drag. Its wire stays visible until the drop; a detaching wire stays hidden until the drop.
-  `attachedEdgeIds` hides their wires at rest without removing them from the solve.
+  drag. A new attachment's wire stays visible during the drag; a detaching wire stays hidden until
+  the drop. `attachedEdgeIds` hides their wires without removing them from the solve.
 - Port chips: name 9px, two-line clamp (`.flow-port-name` does ONLY the clamp; size and
   weight are utilities on the element so a late stylesheet can't burst the chip). Smaller
   type buys width; reach for it before shrinking the picture.
