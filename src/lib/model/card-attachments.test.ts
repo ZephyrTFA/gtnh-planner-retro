@@ -5,6 +5,7 @@ import {
   absoluteCardPosition,
   attachedEdgeIds,
   canAttachCard,
+  nearestAdjacentCard,
   orderWithParents,
   repairCardAttachments,
   setCardAttachment,
@@ -71,6 +72,27 @@ describe("card attachments", () => {
     ).toBe(true);
     expect(repaired.nodes.some((entry) => entry.parentId === undefined)).toBe(true);
     expect(repaired.nodes.map((entry) => absoluteCardPosition(repaired, entry))).toEqual(before);
+  });
+
+  it("finds a card next to the landed rectangle, not the pointer", () => {
+    const landed = { x: 380, y: 0, width: 380, height: 160 };
+    const candidates = [
+      { id: "parent", rect: { x: 0, y: 0, width: 380, height: 160 } },
+      { id: "far", rect: { x: 1000, y: 0, width: 380, height: 160 } },
+    ];
+    expect(nearestAdjacentCard(landed, candidates, 20)).toBe("parent");
+    expect(nearestAdjacentCard({ ...landed, x: 400 }, candidates, 20)).toBeUndefined();
+  });
+
+  it("chooses the nearest adjacent card and breaks ties by area", () => {
+    const landed = { x: 400, y: 0, width: 100, height: 100 };
+    const candidates = [
+      { id: "large", rect: { x: 500, y: 0, width: 200, height: 200 } },
+      { id: "small", rect: { x: 500, y: 0, width: 100, height: 100 } },
+      { id: "near", rect: { x: 450, y: 0, width: 50, height: 100 } },
+    ];
+    expect(nearestAdjacentCard(landed, candidates, 20)).toBe("near");
+    expect(nearestAdjacentCard(landed, candidates.slice(0, 2), 20)).toBe("small");
   });
 
   it("orders parents before children without reordering independent cards", () => {

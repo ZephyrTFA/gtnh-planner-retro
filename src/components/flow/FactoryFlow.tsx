@@ -408,6 +408,7 @@ import {
   attachmentDescendantIds,
   canAttachCard,
   detachAllCardAttachments,
+  nearestAdjacentCard,
   orderWithParents,
 } from "@/lib/model/card-attachments";
 
@@ -5845,42 +5846,6 @@ export function FactoryFlow() {
               }
             : project;
         const currentParentId = projectCard?.parentId;
-        const attachmentTarget = pointer
-          ? [...publishedBoardGeometryById.entries()]
-              .filter(([id, geometry]) => {
-                if (
-                  carried.has(id) ||
-                  inkIds.has(id) ||
-                  pocketIdSet.has(id) ||
-                  ownerOf(id) !== landing ||
-                  !canAttachCard(attachmentProject, entry.id, id) ||
-                  geometry.width <= 0 ||
-                  geometry.height <= 0
-                ) {
-                  return false;
-                }
-                return (
-                  pointer.x >= geometry.x &&
-                  pointer.x <= geometry.x + geometry.width &&
-                  pointer.y >= geometry.y &&
-                  pointer.y <= geometry.y + geometry.height
-                );
-              })
-              .sort(
-                (left, right) =>
-                  left[1].width * left[1].height - right[1].width * right[1].height,
-              )[0]?.[0]
-          : undefined;
-        const nextParentId =
-          attachmentTarget ??
-          (currentParentId &&
-          canAttachCard(attachmentProject, entry.id, currentParentId) &&
-          ownerOf(currentParentId) === landing
-            ? currentParentId
-            : undefined);
-        const attachmentChanged =
-          attachmentTarget !== undefined ||
-          (currentParentId !== undefined && nextParentId !== currentParentId);
 
         // The magnet, in flow space: slide off anything solid, then convert
         // back into whichever board the drop belongs to.
@@ -5900,6 +5865,59 @@ export function FactoryFlow() {
             ? nearestFreeSpot({ x: wanted.x, y: wanted.y, width, height }, blockers)
             : wanted;
         placedThisDrop.push({ x: free.x, y: free.y, width, height });
+
+        // Attachment is decided by where the card actually landed. The pointer
+        // can be over a parent while the magnet has already pushed the card
+        // flush beside it, and a pointer-only test misses that drop.
+        const hasLandedGeometry = width > 0 && height > 0;
+        const attachmentCandidates = [...publishedBoardGeometryById.entries()]
+          .filter(([id, geometry]) => {
+            if (
+              (carried.has(id) && id !== currentParentId) ||
+              inkIds.has(id) ||
+              pocketIdSet.has(id) ||
+              ownerOf(id) !== landing ||
+              !canAttachCard(attachmentProject, entry.id, id) ||
+              geometry.width <= 0 ||
+              geometry.height <= 0
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map(([id, geometry]) => ({ id, rect: geometry }))
+          .sort(
+            (left, right) =>
+              left.rect.width * left.rect.height - right.rect.width * right.rect.height,
+          );
+        const pointerAttachmentTarget = pointer
+          ? attachmentCandidates.find(
+              ({ rect }) =>
+                pointer.x >= rect.x &&
+                pointer.x <= rect.x + rect.width &&
+                pointer.y >= rect.y &&
+                pointer.y <= rect.y + rect.height,
+            )?.id
+          : undefined;
+        const attachmentTarget = hasLandedGeometry
+          ? (nearestAdjacentCard(
+              { x: free.x, y: free.y, width, height },
+              attachmentCandidates,
+              BOARD_GRID,
+            ) ?? pointerAttachmentTarget)
+          : pointerAttachmentTarget;
+        const currentParentCanStay =
+          currentParentId !== undefined &&
+          canAttachCard(attachmentProject, entry.id, currentParentId) &&
+          ownerOf(currentParentId) === landing &&
+          (carried.has(currentParentId) ||
+            !hasLandedGeometry ||
+            !publishedBoardGeometryById.has(currentParentId));
+        const nextParentId =
+          attachmentTarget ?? (currentParentCanStay ? currentParentId : undefined);
+        const attachmentChanged =
+          attachmentTarget !== undefined ||
+          (currentParentId !== undefined && nextParentId !== currentParentId);
 
         const parentInternal = nextParentId
           ? instance?.getInternalNode(nextParentId)

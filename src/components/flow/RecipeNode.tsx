@@ -1401,6 +1401,9 @@ function RecipeNodeComponent({ data, selected, controlsOnly = false, renderEdito
         // strength around the outside, which is what makes a tag legible from
         // across the board and at any zoom, however quiet the body is.
         style={{
+          // The shell owns the resized frame. Give the painted window the same
+          // height so tall content cannot leave the visible box at natural size.
+          height: nodeHeight,
           ...(nodeColor
             ? {
                 boxShadow: `inset 0 0 0 2px ${nodeColor.border}, inset 4px 4px 0 var(--mc-100), inset -4px -4px 0 var(--mc-33), 0 0 0 2px ${nodeColor.shadow}`,

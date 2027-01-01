@@ -123,6 +123,45 @@ export function canAttachCard(
   return true;
 }
 
+export interface CardAttachmentRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The closest card within `maxGap` of a landed rectangle. A full gap of
+ * `maxGap` is already far enough to detach, so the comparison is strict.
+ * The smallest card wins an exact tie, matching the pointer drop's choice.
+ */
+export function nearestAdjacentCard(
+  rect: CardAttachmentRect,
+  candidates: ReadonlyArray<{ id: string; rect: CardAttachmentRect }>,
+  maxGap: number,
+): string | undefined {
+  let best: { id: string; distance: number; area: number } | undefined;
+  for (const candidate of candidates) {
+    const dx = Math.max(
+      candidate.rect.x - (rect.x + rect.width),
+      rect.x - (candidate.rect.x + candidate.rect.width),
+      0,
+    );
+    const dy = Math.max(
+      candidate.rect.y - (rect.y + rect.height),
+      rect.y - (candidate.rect.y + candidate.rect.height),
+      0,
+    );
+    const distance = Math.hypot(dx, dy);
+    if (distance >= maxGap) continue;
+    const area = candidate.rect.width * candidate.rect.height;
+    if (!best || distance < best.distance || (distance === best.distance && area < best.area)) {
+      best = { id: candidate.id, distance, area };
+    }
+  }
+  return best?.id;
+}
+
 /** Attach or detach one card without moving it on screen. */
 export function setCardAttachment(
   project: FactoryProject,

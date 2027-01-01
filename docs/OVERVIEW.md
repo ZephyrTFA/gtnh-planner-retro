@@ -108,9 +108,9 @@ up and reroute crossings with escalating costs. Every tuning dial is in `flow/ro
 
 Cards keep an optional `size` and attachment `parentId` in the plan. The selected card's resize
 handles write one grid-snapped size on release; the card menu's Reset card size restores its natural
-or default footprint. Dropping a card onto another card, or choosing Attach to card in the board
-menu, makes it a React Flow child so the pair moves together. Wires between attached cards stay in
-the solver but are hidden on the canvas.
+or default footprint. Dropping a card next to another card, or choosing Attach to card in the board
+menu, makes it a React Flow child so the pair moves together. Dragging it clear of its parent
+detaches it. Wires between attached cards stay in the solver but are hidden on the canvas.
 
 The app shell is CSS-`zoom`ed by the interface scale setting, but the board unzooms itself and
 carries the factor through its camera, because React Flow would otherwise measure cards and
